@@ -557,47 +557,47 @@
         "llOtherEmp": "res[0].TP Premium.LLOtherEmpPremium",
         "pairEmit": {
           "Y": {
-            "#RSA": "ap.zz1.ADDONCODE",
-            "#0": "ap.zz1.isPackage",
+            "#RSA": "ap.&2.ADDONCODE",
+            "#0": "ap.&2.isPackage",
             "#ROADSIDE_ASSISTANCE_COVER": [
-              "ap.zz1.PACKAGENAME",
-              "ap.zz1.ADDONNAME"
+              "ap.&2.PACKAGENAME",
+              "ap.&2.ADDONNAME"
             ],
-            "@(2,rsaPrem)": "ap.zz1.ADDON_PREM_AMT",
-            "@(2,rsaUin)": "ap.zz1.UIN",
-            "@(2,rsaCalcOn)": "ap.zz1.CalculatedOn",
-            "@(2,rsaPairRate)": "ap.zz1.AddonRate",
-            "@(2,rsaFixed)": "ap.zz1.FixedAmt"
+            "@(2,rsaPrem)": "ap.&2.ADDON_PREM_AMT",
+            "@(2,rsaUin)": "ap.&2.UIN",
+            "@(2,rsaCalcOn)": "ap.&2.CalculatedOn",
+            "@(2,rsaPairRate)": "ap.&2.AddonRate",
+            "@(2,rsaFixed)": "ap.&2.FixedAmt"
           }
         },
         "pairEmitLac": {
           "Y": {
-            "#LAC": "ap.zz2.ADDONCODE",
-            "#0": "ap.zz2.isPackage",
+            "#LAC": "ap.&2.ADDONCODE",
+            "#0": "ap.&2.isPackage",
             "#LEGAL_ASSISTANCE_COVER": [
-              "ap.zz2.PACKAGENAME",
-              "ap.zz2.ADDONNAME"
+              "ap.&2.PACKAGENAME",
+              "ap.&2.ADDONNAME"
             ],
-            "@(2,lacPrem)": "ap.zz2.ADDON_PREM_AMT",
-            "@(2,rsaUin)": "ap.zz2.UIN",
-            "@(2,rsaCalcOn)": "ap.zz2.CalculatedOn",
-            "@(2,lacPairRate)": "ap.zz2.AddonRate",
-            "@(2,rsaFixed)": "ap.zz2.FixedAmt"
+            "@(2,lacPrem)": "ap.&2.ADDON_PREM_AMT",
+            "@(2,rsaUin)": "ap.&2.UIN",
+            "@(2,rsaCalcOn)": "ap.&2.CalculatedOn",
+            "@(2,lacPairRate)": "ap.&2.AddonRate",
+            "@(2,rsaFixed)": "ap.&2.FixedAmt"
           }
         },
         "singleEmit": {
           "Y": {
-            "@(2,singleCode)": "ap.zz3.ADDONCODE",
-            "#0": "ap.zz3.isPackage",
+            "@(2,singleCode)": "ap.&2.ADDONCODE",
+            "#0": "ap.&2.isPackage",
             "@(2,singleName)": [
-              "ap.zz3.PACKAGENAME",
-              "ap.zz3.ADDONNAME"
+              "ap.&2.PACKAGENAME",
+              "ap.&2.ADDONNAME"
             ],
-            "@(2,singlePrem)": "ap.zz3.ADDON_PREM_AMT",
-            "@(2,rsaUin)": "ap.zz3.UIN",
-            "@(2,rsaCalcOn)": "ap.zz3.CalculatedOn",
-            "@(2,singleRate)": "ap.zz3.AddonRate",
-            "@(2,rsaFixed)": "ap.zz3.FixedAmt"
+            "@(2,singlePrem)": "ap.&2.ADDON_PREM_AMT",
+            "@(2,rsaUin)": "ap.&2.UIN",
+            "@(2,rsaCalcOn)": "ap.&2.CalculatedOn",
+            "@(2,singleRate)": "ap.&2.AddonRate",
+            "@(2,rsaFixed)": "ap.&2.FixedAmt"
           }
         },
         "k": {

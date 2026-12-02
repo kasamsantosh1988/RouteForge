@@ -62,9 +62,16 @@ class MiblSampleRouteTest {
                 mock(PartnerResolverService.class), mock(OpenApiValidatorRegistry.class));
         when(beans.getBean("ruleValidator")).thenReturn(new RuleValidator());
         when(beans.getBean("conditionalRequiredValidator")).thenReturn(new ConditionalRequiredValidator());
-        Map<String, Object> master = mapper.readValue(resource("master-pcp.json"), Map.class);
         when(beans.getBean("miblQuoteApiCheck")).thenReturn((OrchestrationBusinessLogic) ctx -> { });
-        when(beans.getBean("miblMasterData")).thenReturn((OrchestrationBusinessLogic) ctx -> ctx.put("master", master));
+        when(beans.getBean("miblMasterData")).thenReturn((OrchestrationBusinessLogic) ctx -> {
+            String product = String.valueOf(((Map<String, Object>) ((Map<String, Object>) ctx.get("input")).get("Vehicle"))
+                    .get("VehicleType")).toLowerCase();
+            try {
+                ctx.put("master", mapper.readValue(resource("master-" + product + ".json"), Map.class));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
         when(beans.getBean("miblQuotePersist")).thenReturn((OrchestrationBusinessLogic) finallyCtx::set);
     }
 
@@ -107,6 +114,34 @@ class MiblSampleRouteTest {
         assertEquals("test-api-key", ((Map<String, Object>) d2cRequest.get("authenticationDetails")).get("apikey"),
                 d2cRequest.toString());
         assertNotNull(ctx.get("response"));
+    }
+
+    @Test
+    void singleRoadsideAssistanceIsOneRow() throws Exception {
+        ObjectNode req = (ObjectNode) mapper.readTree(resource("request-pcp.json"));
+        com.fasterxml.jackson.databind.node.ArrayNode addons = mapper.createArrayNode();
+        addons.addObject().put("AddonCode", "RSA");
+        ((ObjectNode) req.get("Addons")).set("AddonsList", addons);
+        when(producer.request(anyString(), any(Processor.class))).thenReturn(reply(resource("d2c-pcp-success.json")));
+
+        JsonNode rows = body(run(req.toString())).at("/TotalOD Premium/ODPremTenureWise/0/AddonsPremium");
+
+        assertEquals(1, rows.size(), rows.toString());
+        assertEquals("RSA", rows.get(0).get("ADDONCODE").asText());
+        assertEquals(150, rows.get(0).get("ADDON_PREM_AMT").asLong());
+    }
+
+    @Test
+    void goodsCarryingQuoteIsMapped() throws Exception {
+        when(producer.request(anyString(), any(Processor.class))).thenReturn(reply(resource("d2c-gcv-success.json")));
+
+        JsonNode body = body(run(resource("request-gcv.json")));
+
+        assertEquals(List.of("Quote", "TotalOD Premium", "TP Premium", "TotalPremiunAndGST"), names(body), body.toString());
+        assertEquals("QVGCV01", body.at("/Quote/InsQuoteNo").asText());
+        assertEquals(7567, body.at("/TP Premium/TotalTP").asLong());
+        assertEquals(18.0, body.at("/TotalPremiunAndGST/IGSTPer").asDouble());
+        assertEquals(12.0, body.at("/TotalPremiunAndGST/TPIGSTPer").asDouble());
     }
 
     @Test

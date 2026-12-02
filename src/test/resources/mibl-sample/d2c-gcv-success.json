@@ -1,0 +1,50 @@
+{
+ "status": {
+  "statusCode": "S-0002",
+  "message": "ok"
+ },
+ "data": {
+  "quoteId": "QVGCV01",
+  "tariffRate": "0.0175",
+  "finalDiscount": "0.1",
+  "sysNcb": "0",
+  "compDeductible": "500",
+  "packagePremium": "20000.4",
+  "grossPremium": "23600.47",
+  "sGST": "0",
+  "utGST": "0",
+  "cGST": "0",
+  "iGST": "2160.04",
+  "sGST_Tp": "0",
+  "utGST_Tp": "0",
+  "cGST_Tp": "0",
+  "iGST_Tp": "1440.03",
+  "igstODRate": "18",
+  "igstTPRate": "12",
+  "cgstODRate": "0",
+  "odPremium": {
+   "basicPremiumAndNonElectricalAccessories": "9000.4",
+   "totalOdPremium": "10500.6",
+   "noClaimBonus": "0",
+   "tyreMudguard": "0",
+   "usageOfCommercialandPrivatePurposeOd": "0",
+   "overturningPremium": "100",
+   "theftConversionRisk": "75",
+   "depreciationWaiver": "800"
+  },
+  "liability": {
+   "basicPremiumIncludingPremiumForTppd": "7267",
+   "tppdStatutoryDiscount": "-100",
+   "nfppToNonEmployees": "0",
+   "usageOfCommercialandPrivatePurposeTp": "0",
+   "legalliability_to_passengers": "300",
+   "underSectionIIIOwnerDriver": "375",
+   "toPaidDrivers": "50",
+   "totalLiabilityPremium": "8000"
+  },
+  "selectedAddons": {
+   "nilDepSelected": "Yes"
+  },
+  "selectedAddonRates": {}
+ }
+}
