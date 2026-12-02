@@ -1,0 +1,400 @@
+{
+  "routeId": "mibl-generate-quote",
+  "path": "/oem/mibl/generateQuote",
+  "partnerCode": "MIBL",
+  "httpMethod": "POST",
+  "requestJoltSpec": "partners/mibl/jolt/mibl-input.jolt.json",
+  "steps": [
+    {
+      "id": "quoteApiCheck",
+      "type": "businessLogic",
+      "beanRef": "miblQuoteApiCheck"
+    },
+    {
+      "id": "validateRules",
+      "type": "validation",
+      "fieldValidations": [
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "is('Vehicle.VehicleClass','C') and is('Vehicle.VehicleType','MIS') and is('Vehicle.VehicleSubClass','Hearse Van') and is('Vehicle.CVMiscType','Hearse Van')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Hearse Van Quote couldn’t be given by RSA"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "is('Vehicle.VehicleClass','C') and is('Vehicle.VehicleType','PCV') and is('Vehicle.VehicleSubClass','School Bus')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "School Bus Quote couldn’t be given by RSA"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "is('Vehicle.VehicleClass','C') and is('Vehicle.VehicleType','PCV') and num('Vehicle.NoOfWheels') == 3 and num('Vehicle.SeatingCapacity') > 6"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Quote couldn’t be given by RSA for 3W Passenger Carrying Vehicle (PCV) with Seating Capacity greater than 6"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "num('Liability.NoOfPaidDriverLL') > 2"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Legal Liability to Paid Driver can't be more than 2"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "missing('Quote') or missing('Policy') or missing('Previous Policy') or missing('Vehicle') or missing('Proposer') or missing('Insurance Company') or missing('Dealer')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Quote, Policy, Previous Policy, Vehicle, Proposer, Insurance Company, and, Dealer Details are Mandatory"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "blank('Vehicle.VehicleType') or blank('Policy.InsCoverType')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Mandatory Fields: InsCoverType,VehicleType"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "is('Policy.InsPolicyType','N') and in('Policy.InsCoverType','L','O') and is('Vehicle.VehicleClass','P') and is('Vehicle.VehicleType','PCP')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Liability Only and Standalone for Private Car New Business is not applicable"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "in('Policy.InsPolicyType','N','R') and is('Policy.InsCoverType','O') and is('Vehicle.VehicleClass','C') and in('Vehicle.VehicleType','GCV','PCV','MIS')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Standalone for Commercial is not applicable"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "!in('Vehicle.VehicleType','PCP','GCV','PCV','MIS') or !in('Policy.InsCoverType','P','O','L')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "Failed to process the Quote generation request"
+        },
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "in('Policy.InsCoverType','P','O') and missing('IDV0')"
+          },
+          "errorCode": "MIBL_QUOTE_RULE",
+          "errorMessage": "IDV Details are Mandatory"
+        }
+      ]
+    },
+    {
+      "id": "validateMandatory",
+      "type": "validation",
+      "fieldValidations": [
+        {
+          "beanRef": "conditionalRequiredValidator",
+          "fields": [
+            "input.Quote.VISoFQuoteReqNo",
+            "input.Quote.VISoFQuoteReqDate",
+            "input.Quote.VISoFQuoteReqTime",
+            "input.Policy.InsPolicyType",
+            "input.Previous Policy.isBreakin",
+            "input.Previous Policy.IsTransferCase",
+            "input.Vehicle.VehicleClass",
+            "input.Vehicle.VehicleInvoiceDate",
+            "input.Vehicle.Make",
+            "input.Vehicle.ModelCode",
+            "input.Vehicle.VariantCode",
+            "input.Vehicle.FuelType",
+            "input.Vehicle.CC",
+            "input.Vehicle.NoOfWheels",
+            "input.Vehicle.YearOfManufacture",
+            "input.Vehicle.RTOZoneCode",
+            "input.Vehicle.RTOCode",
+            "input.Vehicle.IsBiFuelCompFitted",
+            "input.Vehicle.ISCSD",
+            "input.Proposer.ProposerType",
+            "input.Insurance Company.InsStateCode",
+            "input.Dealer.LeadBy",
+            "input.Dealer.InsPolicyIssuingDealerCode"
+          ],
+          "params": {
+            "dependsOnField": "input.Policy.InsCoverType",
+            "dependsOnValue": [
+              "P",
+              "O",
+              "L"
+            ]
+          },
+          "errorCode": "REQUIRED_FIELD",
+          "errorMessage": "{field}"
+        },
+        {
+          "beanRef": "conditionalRequiredValidator",
+          "fields": [
+            "input.Previous Policy.ODClaims",
+            "input.Vehicle.IsTestDriveVehicle",
+            "input.Proposer.BuyerStateCode",
+            "input.IDV0.Tenure",
+            "input.IDV0.VehicleIDV",
+            "input.IDV0.BodyIDV",
+            "input.IDV0.TrailerIDV",
+            "input.IDV0.ElectricAccIDV"
+          ],
+          "params": {
+            "dependsOnField": "input.Policy.InsCoverType",
+            "dependsOnValue": [
+              "P",
+              "O"
+            ]
+          },
+          "errorCode": "REQUIRED_FIELD",
+          "errorMessage": "{field}"
+        },
+        {
+          "beanRef": "conditionalRequiredValidator",
+          "fields": [
+            "input.Policy.Policy_OD_Tenure",
+            "input.Policy.Policy_TP_Tenure",
+            "input.Policy.PolicyODEffectiveDate",
+            "input.Policy.PolicyODExpiryDate",
+            "input.Policy.PolicyTPEffectiveDate",
+            "input.Policy.PolicyTPExpiryDate",
+            "input.Previous Policy.PrevTPPolicyTenure"
+          ],
+          "params": {
+            "dependsOnField": "input.Policy.InsCoverType",
+            "dependsOnValue": [
+              "L"
+            ]
+          },
+          "errorCode": "REQUIRED_FIELD",
+          "errorMessage": "{field}"
+        }
+      ]
+    },
+    {
+      "id": "validateProduct",
+      "type": "validation",
+      "fieldValidations": [
+        {
+          "beanRef": "ruleValidator",
+          "fields": [
+            "input"
+          ],
+          "params": {
+            "failWhen": "!(is('Vehicle.VehicleClass','P') and is('Vehicle.VehicleType','PCP')) and !(is('Vehicle.VehicleClass','C') and in('Vehicle.VehicleType','GCV','MIS','PCV'))"
+          },
+          "errorCode": "MIBL_QUOTE_PRODUCT",
+          "errorMessage": "Failed to process the Quote Request"
+        }
+      ]
+    },
+    {
+      "id": "masterData",
+      "type": "businessLogic",
+      "beanRef": "miblMasterData"
+    },
+    {
+      "id": "isPCP",
+      "type": "conditional",
+      "condition": "input['Vehicle']['VehicleType'] == 'PCP'",
+      "thenSteps": [
+        {
+          "id": "d2cQuotePCP",
+          "type": "call",
+          "method": "POST",
+          "uri": "${mibl.d2c.pcp-quote-url}",
+          "useFullContext": true,
+          "requestJoltSpec": "partners/mibl/jolt/pcp-d2c-request.jolt.json",
+          "responseVariable": "d2c",
+          "retry": {
+            "maxAttempts": 3,
+            "onError": true,
+            "delayMs": 0,
+            "when": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode']) and {'Failed to process the Quote Request','UNABLE TO PROCESS REQUEST','Premium Calculated Failed','Premium Calculated Failure'}.contains(['status']['message'])"
+          },
+          "record": true,
+          "errorCheck": {
+            "condition": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode'])",
+            "messageField": "status.message",
+            "defaultCode": "D2C_BUSINESS_ERROR",
+            "httpStatus": 201
+          }
+        }
+      ],
+      "elseSteps": [
+        {
+          "id": "isGCV",
+          "type": "conditional",
+          "condition": "input['Vehicle']['VehicleType'] == 'GCV'",
+          "thenSteps": [
+            {
+              "id": "d2cQuoteGCV",
+              "type": "call",
+              "method": "POST",
+              "uri": "${mibl.d2c.gcv-quote-url}",
+              "useFullContext": true,
+              "requestJoltSpec": "partners/mibl/jolt/gcv-d2c-request.jolt.json",
+              "responseVariable": "d2c",
+              "retry": {
+                "maxAttempts": 3,
+                "onError": true,
+                "delayMs": 0,
+                "when": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode']) and {'Failed to process the Quote Request','UNABLE TO PROCESS REQUEST','Premium Calculated Failed','Premium Calculated Failure'}.contains(['status']['message'])"
+              },
+              "record": true,
+              "errorCheck": {
+                "condition": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode'])",
+                "messageField": "status.message",
+                "defaultCode": "D2C_BUSINESS_ERROR",
+                "httpStatus": 201
+              }
+            }
+          ],
+          "elseSteps": [
+            {
+              "id": "isMIS",
+              "type": "conditional",
+              "condition": "input['Vehicle']['VehicleType'] == 'MIS'",
+              "thenSteps": [
+                {
+                  "id": "d2cQuoteMIS",
+                  "type": "call",
+                  "method": "POST",
+                  "uri": "${mibl.d2c.mis-quote-url}",
+                  "useFullContext": true,
+                  "requestJoltSpec": "partners/mibl/jolt/mis-d2c-request.jolt.json",
+                  "responseVariable": "d2c",
+                  "retry": {
+                    "maxAttempts": 3,
+                    "onError": true,
+                    "delayMs": 0,
+                    "when": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode']) and {'Failed to process the Quote Request','UNABLE TO PROCESS REQUEST','Premium Calculated Failed','Premium Calculated Failure'}.contains(['status']['message'])"
+                  },
+                  "record": true,
+                  "errorCheck": {
+                    "condition": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode'])",
+                    "messageField": "status.message",
+                    "defaultCode": "D2C_BUSINESS_ERROR",
+                    "httpStatus": 201
+                  }
+                }
+              ],
+              "elseSteps": [
+                {
+                  "id": "d2cQuotePCV",
+                  "type": "call",
+                  "method": "POST",
+                  "uri": "${mibl.d2c.pcv-quote-url}",
+                  "useFullContext": true,
+                  "requestJoltSpec": "partners/mibl/jolt/pcv-d2c-request.jolt.json",
+                  "responseVariable": "d2c",
+                  "retry": {
+                    "maxAttempts": 3,
+                    "onError": true,
+                    "delayMs": 0,
+                    "when": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode']) and {'Failed to process the Quote Request','UNABLE TO PROCESS REQUEST','Premium Calculated Failed','Premium Calculated Failure'}.contains(['status']['message'])"
+                  },
+                  "record": true,
+                  "errorCheck": {
+                    "condition": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode'])",
+                    "messageField": "status.message",
+                    "defaultCode": "D2C_BUSINESS_ERROR",
+                    "httpStatus": 201
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "responseJoltSpecRules": [
+    {
+      "condition": "d2c['status'] == null",
+      "joltSpec": "partners/mibl/jolt/quote-d2c-failed-response.jolt.json"
+    },
+    {
+      "condition": "d2c['data'] == null",
+      "joltSpec": "partners/mibl/jolt/quote-nodata-response.jolt.json"
+    },
+    {
+      "condition": "input['Vehicle']['VehicleType'] == 'PCP'",
+      "joltSpec": "partners/mibl/jolt/pcp-quote-response.jolt.json"
+    },
+    {
+      "condition": "input['Vehicle']['VehicleType'] == 'GCV'",
+      "joltSpec": "partners/mibl/jolt/gcv-quote-response.jolt.json"
+    },
+    {
+      "condition": "input['Vehicle']['VehicleType'] == 'MIS'",
+      "joltSpec": "partners/mibl/jolt/mis-quote-response.jolt.json"
+    }
+  ],
+  "responseJoltSpec": "partners/mibl/jolt/pcv-quote-response.jolt.json",
+  "responseEnvelope": "none",
+  "responseHttpStatus": 201,
+  "errorResponseJoltSpecRules": [
+    {
+      "condition": "error['step'] == 'validateMandatory'",
+      "joltSpec": "partners/mibl/jolt/quote-mandatory-error-response.jolt.json"
+    },
+    {
+      "condition": "(error['step'] == 'd2cQuotePCP' or error['step'] == 'd2cQuoteGCV' or error['step'] == 'd2cQuoteMIS' or error['step'] == 'd2cQuotePCV') and error['code'] != 'D2C_BUSINESS_ERROR'",
+      "joltSpec": "partners/mibl/jolt/quote-d2c-failed-response.jolt.json"
+    },
+    {
+      "condition": "error['code'] == 'INTERNAL_SERVER_ERROR' or error['code'] == 'TRANSFORM_FAILED'",
+      "joltSpec": "partners/mibl/jolt/quote-exception-response.jolt.json"
+    }
+  ],
+  "errorResponseJoltSpec": "partners/mibl/jolt/quote-error-response.jolt.json",
+  "finallySteps": [
+    {
+      "id": "saveQuote",
+      "type": "businessLogic",
+      "beanRef": "miblQuotePersist"
+    }
+  ]
+}

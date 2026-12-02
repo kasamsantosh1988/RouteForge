@@ -1,0 +1,50 @@
+[
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "sfx": ". Please reach out to 'supporthub@royalsundaram.in' for any clarifications.",
+        "msg": "Exception occurred while generating the Quote"
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "input": {
+        "Quote": {
+          "VISoFQuoteReqNo": "Quote.VISoFQuoteReqNo"
+        }
+      },
+      "tmp": "&"
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "Quote": {
+        "Remarks": "=concat(@(2,tmp.msg),@(2,tmp.sfx))"
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "Quote": "Quote"
+    }
+  },
+  {
+    "operation": "default",
+    "spec": {
+      "Quote": {
+        "VISoFQuoteReqNo": "",
+        "InsQuoteNo": "",
+        "QuoteStatus": 0,
+        "ProcessedDate": "",
+        "ProcessedTime": "",
+        "QuoteValidUpto": "",
+        "Remarks": ""
+      }
+    }
+  }
+]

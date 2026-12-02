@@ -1,0 +1,71 @@
+[
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "sfx": ". Please reach out to 'supporthub@royalsundaram.in' for any clarifications.",
+        "sep": ",",
+        "pre": "Mandatory Fields: "
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "input": {
+        "Quote": {
+          "VISoFQuoteReqNo": "Quote.VISoFQuoteReqNo"
+        }
+      },
+      "tmp": "&",
+      "error": {
+        "messages": {
+          "*": {
+            "isBreakin": {
+              "#IsBreakin": "tmp.f[&2]"
+            },
+            "*": {
+              "@(1)": "tmp.f[&2]"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "joined": "=join(@(1,sep),@(1,f))"
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "Quote": {
+        "Remarks": "=concat(@(2,tmp.pre),@(2,tmp.joined),@(2,tmp.sfx))"
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "Quote": "Quote"
+    }
+  },
+  {
+    "operation": "default",
+    "spec": {
+      "Quote": {
+        "VISoFQuoteReqNo": "",
+        "InsQuoteNo": "",
+        "QuoteStatus": 0,
+        "ProcessedDate": "",
+        "ProcessedTime": "",
+        "QuoteValidUpto": "",
+        "Remarks": ""
+      }
+    }
+  }
+]

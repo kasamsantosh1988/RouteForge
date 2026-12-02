@@ -1,0 +1,67 @@
+{
+ "status": {
+  "statusCode": "S-0002",
+  "message": "Premium Calculated Successfully"
+ },
+ "data": {
+  "quoteId": "QVPC0000001",
+  "tariffRate": "0.03191",
+  "finalDiscount": "0.5",
+  "sysNcb": "25",
+  "compDeductible": "1000",
+  "packagePremium": "15234.6",
+  "grossPremium": "17976.83",
+  "sgst": "1371.11",
+  "cgst": "1371.11",
+  "igst": "0",
+  "odPremium": {
+   "basicPremiumAndNonElectricalAccessories": "8123.45",
+   "electricalAccessories": "200",
+   "nonElectricalAccessories": "0",
+   "biFuelKit": "0",
+   "totalOdPremium": "9200.4",
+   "noClaimBonus": "-2030.9",
+   "geoExtension": "0",
+   "antiTheftDiscount": "0",
+   "physicallyChallenged": "0",
+   "voluntaryDeductable": "0",
+   "automobileAssociationDiscount": "0",
+   "depreciationWaiver": "1500.5",
+   "consumableCover": "300.2",
+   "roadSideAssistanceCover": "150",
+   "keyReplacement": "250",
+   "tyreCover": "0"
+  },
+  "liability": {
+   "basicPremiumIncludingPremiumForTppd": "3416",
+   "biFuelKitCng": "0",
+   "tpGeoExtension": "0",
+   "paCoverToPaidDriver": "0",
+   "underSectionIIIOwnerDriver": "375",
+   "unnamedPassengrs": "0",
+   "toPaidDrivers": "50",
+   "toEmployeses": "0",
+   "totalLiabilityPremium": "3841"
+  },
+  "selectedAddons": {
+   "nilDepSelected": "Yes",
+   "consumableCoverSelected": "Yes",
+   "roadSideAssistanceSelected": "Yes",
+   "keyReplacementSelected": "No",
+   "tyreCoverSelected": "Yes"
+  },
+  "selectedAddonRates": {
+   "depreciationWaiverUIN": "IRDAN102RP0010V01",
+   "depreciationWaiverCalcOn": "IDV",
+   "depreciationWaiverRate": "0.003001234",
+   "depreciationWaiverFixedAmt": "0",
+   "consumableCoverUIN": "IRDAN102RP0011V01",
+   "consumableCoverCalcOn": "Fixed",
+   "consumableCoverFixedAmt": "300",
+   "roadSideAssistanceCoverUIN": "X",
+   "roadSideAssistanceCoverCalcOn": "Fixed",
+   "roadSideAssistanceCoverFixedAmt": "0",
+   "roadSideAssistanceCoverRate": "0"
+  }
+ }
+}

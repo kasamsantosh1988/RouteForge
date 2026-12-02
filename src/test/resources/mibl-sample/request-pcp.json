@@ -1,0 +1,136 @@
+{
+ "Quote": {
+  "VISoFQuoteReqNo": "TESTQ0001",
+  "VISoFQuoteReqDate": "11/20/2026",
+  "VISoFQuoteReqTime": "10:15:00"
+ },
+ "Policy": {
+  "InsPolicyType": "R",
+  "InsCoverType": "P",
+  "Policy_OD_Tenure": "1",
+  "Policy_TP_Tenure": "1",
+  "PolicyODEffectiveDate": "12/01/2026",
+  "PolicyODExpiryDate": "11/30/2027",
+  "PolicyTPEffectiveDate": "12/01/2026",
+  "PolicyTPExpiryDate": "11/30/2027"
+ },
+ "Liability": {
+  "IsCPACover": "1",
+  "CPATenure": "1",
+  "NoOfPaidDriverLL": "1",
+  "PASumInsuredPerEmployee": "100000",
+  "PASumInsuredPerUnnamedperson": "",
+  "LLNFPPCount": "0",
+  "IsExtTPPD": "0"
+ },
+ "Additional OD Covers": {
+  "ISGeographicExtn": "0",
+  "IsIMT23": "0"
+ },
+ "Discounts": {
+  "ReqODDiscPer": "-20.5",
+  "VoluntaryDeductible": "0",
+  "IsAAMembership": "0",
+  "IsAntiTheftAttached": "1",
+  "IsHandicapVehicle": "0",
+  "NCBcarryforwardPer": "0"
+ },
+ "Addons": {
+  "AddonsList": [
+   {
+    "AddonCode": "NIL"
+   },
+   {
+    "AddonCode": "RTI"
+   },
+   {
+    "AddonCode": "NVR"
+   },
+   {
+    "AddonCode": "RSA"
+   },
+   {
+    "AddonCode": "LAC"
+   },
+   {
+    "AddonCode": "TYC"
+   },
+   {
+    "AddonCode": "PBG"
+   }
+  ]
+ },
+ "Previous Policy": {
+  "PrevInsurCompanyCode": "IC01",
+  "PrevPolicyNo": "PP-123",
+  "PrevPolicyExpiryDate": "11/30/2026",
+  "PrevNCBPer": "25",
+  "isBreakin": "0",
+  "IsTransferCase": "0",
+  "ODClaims": "0",
+  "TotalClaimAmount": "0",
+  "Addons": {
+   "AddonsList": [
+    {
+     "AddonCode": "NIL"
+    },
+    {
+     "AddonCode": "RTI"
+    },
+    {
+     "AddonCode": "NVR"
+    },
+    {
+     "AddonCode": "RSA"
+    },
+    {
+     "AddonCode": "KEY"
+    }
+   ]
+  }
+ },
+ "Vehicle": {
+  "VehicleClass": "P",
+  "VehicleType": "PCP",
+  "VehicleInvoiceDate": "01/15/2023",
+  "Make": "MM",
+  "ModelCode": "101",
+  "VariantCode": "202",
+  "FuelType": "Diesel",
+  "ChassisNo": "CHS0001",
+  "CC": "2184",
+  "NoOfWheels": "4",
+  "YearOfManufacture": "2022",
+  "RTOZoneCode": "A",
+  "RTOCode": "1001",
+  "RegistrationNo": "TN01AB1234",
+  "IsBiFuelCompFitted": "0",
+  "BiFuelKitValue": "0",
+  "ISCSD": "0",
+  "IsTestDriveVehicle": "0"
+ },
+ "IDV": [
+  {
+   "Tenure": "1",
+   "VehicleIDV": "850000",
+   "BodyIDV": "0",
+   "TrailerIDV": "0",
+   "ElectricAccIDV": "15000",
+   "NonElectricAccIDV": "0",
+   "BifuelKitIDV": "0",
+   "TotalIDV": "865000"
+  }
+ ],
+ "Proposer": {
+  "ProposerType": "I",
+  "PINCode": "60004",
+  "BuyerStateCode": "33"
+ },
+ "Insurance Company": {
+  "InsStateCode": "33"
+ },
+ "Dealer": {
+  "LeadBy": "D",
+  "InsPolicyIssuingDealerCode": "DLR001"
+ }
+}

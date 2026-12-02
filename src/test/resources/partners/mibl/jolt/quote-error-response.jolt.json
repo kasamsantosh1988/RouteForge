@@ -1,0 +1,54 @@
+[
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "sfx": ". Please reach out to 'supporthub@royalsundaram.in' for any clarifications."
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "input": {
+        "Quote": {
+          "VISoFQuoteReqNo": "Quote.VISoFQuoteReqNo"
+        }
+      },
+      "tmp": "&",
+      "error": {
+        "messages": {
+          "0": "Quote.Remarks"
+        }
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "Quote": {
+        "Remarks": "=concat(@(1,Remarks),@(2,tmp.sfx))"
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "Quote": "Quote"
+    }
+  },
+  {
+    "operation": "default",
+    "spec": {
+      "Quote": {
+        "VISoFQuoteReqNo": "",
+        "InsQuoteNo": "",
+        "QuoteStatus": 0,
+        "ProcessedDate": "",
+        "ProcessedTime": "",
+        "QuoteValidUpto": "",
+        "Remarks": ""
+      }
+    }
+  }
+]

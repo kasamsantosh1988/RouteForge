@@ -1,0 +1,259 @@
+[
+  {
+    "operation": "shift",
+    "spec": {
+      "input": {
+        "@": "&",
+        "Previous Policy": {
+          "Addons": {
+            "AddonsList": {
+              "*": {
+                "AddonCode": {
+                  "NIL": {
+                    "#DepreciationWaiverClause": "tmp.prevAddons[]"
+                  },
+                  "EMI": {
+                    "#EMIProtectorCover": "tmp.prevAddons[]"
+                  },
+                  "LOI": {
+                    "#LossofIncomeCover": "tmp.prevAddons[]"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Addons": {
+          "AddonsList": {
+            "*": {
+              "AddonCode": {
+                "*": {
+                  "#Y": "tmp.code.&1"
+                }
+              }
+            }
+          }
+        },
+        "Liability": {
+          "#1": "tmp.has.&1"
+        },
+        "Additional OD Covers": {
+          "#1": "tmp.has.&1"
+        },
+        "Discounts": {
+          "#1": "tmp.has.&1"
+        },
+        "IDV0": {
+          "#1": "tmp.has.&1"
+        }
+      },
+      "master": "&"
+    }
+  },
+  {
+    "operation": "cardinality",
+    "spec": {
+      "tmp": {
+        "code": {
+          "*": "ONE"
+        }
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "prevNcb": "=orElse(@(2,input.Previous Policy.PrevNCBPer),'0')",
+        "cfNcb": "=orElse(@(2,input.Discounts.NCBcarryforwardPer),'0')",
+        "ncbNew": "=lookup(@(2,input.Policy.InsPolicyType),'N','NA','0')",
+        "bfKitValueNz": "=nonZero(@(2,input.Vehicle.BiFuelKitValue),'P','Z')",
+        "bfIdv": "=orElse(@(2,input.IDV0.BifuelKitIDV),'')",
+        "elecLong": "=toLong(@(2,input.IDV0.ElectricAccIDV))",
+        "nonElecLong": "=toLong(@(2,input.IDV0.NonElectricAccIDV))",
+        "cpaRequiredRaw": "=lookup(@(2,input.Liability.IsCPACover),'1','Yes','No')",
+        "paidDriverPa": "=orElse(@(2,input.Liability.PASumInsuredPerEmployee),'')",
+        "llPaid": "=nonZero(@(2,input.Liability.NoOfPaidDriverLL),'Yes','No')",
+        "llDrivers": "=nonZero(@(2,input.Liability.NoOfPaidDriverLL),@(2,input.Liability.NoOfPaidDriverLL),'')",
+        "cpaNoLicence": "=lookup(@(2,input.Liability.IsCPACover),'1',false,true)",
+        "falseValue": "=toBoolean('false')",
+        "prevExpiry": "=dateFormat(@(2,input.Previous Policy.PrevPolicyExpiryDate),'MM/dd/yyyy','dd/MM/yyyy')",
+        "ownership": "=lookup(@(2,input.Previous Policy.IsTransferCase),'1','Yes','No')",
+        "claimsMade": "=nonZero(@(2,input.Previous Policy.ODClaims),'Yes','No')",
+        "prevPolicyType": "=lookup(@(2,input.Policy.InsPolicyType),'R','Comprehensive')",
+        "prevAddonsUnique": "=squashDuplicates(@(1,prevAddons))",
+        "today": "=now('dd/MM/yyyy')",
+        "invoiceDate": "=dateFormat(@(2,input.Vehicle.VehicleInvoiceDate),'MM/dd/yyyy','dd/MM/yyyy')",
+        "registeredAs": "=lookup(@(2,input.Proposer.ProposerType),'I','Individual','Company')",
+        "companyName": "=lookup(@(2,input.Proposer.ProposerType),'I',@(2,input.nothing),'Dummy')",
+        "coverKey": "@(2,input.Policy.InsCoverType)",
+        "tppd": "=lookup(@(2,input.Liability.IsExtTPPD),'1','Yes','No')",
+        "nfpp": "=nonZero(@(2,input.Liability.LLNFPPCount),@(2,input.Liability.LLNFPPCount))",
+        "geo": "=lookup(@(2,input.Additional OD Covers.ISGeographicExtn),'1','Yes','No')",
+        "imt23": "=lookup(@(2,input.Additional OD Covers.IsIMT23),'1','Yes','No')",
+        "imt34": "=lookup(@(2,input.Additional OD Covers.IsIMT34),'1','Yes','No')",
+        "techDiscountRaw": "=orElse(@(2,input.Discounts.ReqODDiscPer),0)",
+        "antiTheft": "=lookup(@(2,input.Discounts.IsAntiTheftAttached),'1','Yes','No')",
+        "prevHolder": "=lookup(@(2,input.Policy.InsPolicyType),'R','true')",
+        "usage": "=lookup(@(2,input.Vehicle.CarrierType),'PVT','Private','PUB','Commercial','')",
+        "vehicleIdvNum": "=orElse(@(2,input.IDV0.VehicleIDV),0)",
+        "bodyIdvNum": "=orElse(@(2,input.IDV0.BodyIDV),0)",
+        "imt43": "=lookup(@(2,input.Additional OD Covers.IsIMT43),'1','Yes','No')"
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "ncbZeroPrev": "=lookup(@(1,prevNcb),'0',@(1,ncbNew),@(1,prevNcb))",
+        "ncbFromCf": "=lookup(@(1,cfNcb),'0','0','20','0','25','20','35','25','45','35','50','45')",
+        "bfKey": "=concat(@(2,input.Vehicle.IsBiFuelCompFitted),@(1,bfKitValueNz))",
+        "elecCover": "=nonZero(@(1,elecLong),'Yes')",
+        "elecValue": "=nonZero(@(1,elecLong),@(1,elecLong))",
+        "nonElecCover": "=nonZero(@(1,nonElecLong),'Yes')",
+        "nonElecValue": "=nonZero(@(1,nonElecLong),@(1,nonElecLong))",
+        "prevAddonsText": "=join(',',@(1,prevAddonsUnique))",
+        "regDate": "=lookup(@(2,input.Policy.InsPolicyType),'N',@(1,today),@(1,invoiceDate))",
+        "typeofCover": "=lookup(@(1,coverKey),'P','Comprehensive','L','ThirdParty')",
+        "techDiscount": "=toDouble(@(1,techDiscountRaw))",
+        "oemIdvSum": "=doubleSum(@(1,vehicleIdvNum),@(1,bodyIdvNum))"
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "ncbAny": "=lookup(@(1,cfNcb),'0',@(1,ncbZeroPrev),@(1,ncbFromCf))",
+        "bfIs": "=lookup(@(1,bfKey),'1P','Yes','1Z','Yes','0P','Yes','0Z','No','')",
+        "bfType": "=lookup(@(1,bfKey),'1P','InBuilt','1Z','InBuilt','0P','ADD ON','0Z','','')",
+        "bfValue": "=lookup(@(1,bfKey),'0P',@(1,bfIdv),'')",
+        "oemIdvRaw": "=nonZero(@(1,oemIdvSum),@(1,oemIdvSum))"
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "ncbprevious": "=lookup(@(1,has.Discounts),'1',@(1,ncbAny))",
+        "isBiFuelKit": "=lookup(@(1,has.IDV0),'1',@(1,bfIs))",
+        "typeOfBiFuelKit": "=lookup(@(1,has.IDV0),'1',@(1,bfType))",
+        "addonValue": "=lookup(@(1,has.IDV0),'1',@(1,bfValue))",
+        "cpaCoverWithInternalAgent": "=lookup(@(1,has.Liability),'1',@(1,falseValue))",
+        "standalonePAPolicy": "=lookup(@(1,has.Liability),'1',@(1,falseValue))",
+        "noEffectiveDrivingLicense": "=lookup(@(1,has.Liability),'1',@(1,cpaNoLicence))",
+        "accidentcoverforpaiddriver": "=lookup(@(1,has.Liability),'1',@(1,paidDriverPa))",
+        "legalliabilitytopaiddriver": "=lookup(@(1,has.Liability),'1',@(1,llPaid))",
+        "noOfDrivers": "=lookup(@(1,has.Liability),'1',@(1,llDrivers))",
+        "cpaCoverisRequired": "=lookup(@(1,has.Liability),'1',@(1,cpaRequiredRaw))",
+        "tpriskStatutoryTPPD": "=lookup(@(1,has.Liability),'1',@(1,tppd))",
+        "nfppToNonEmployees": "=lookup(@(1,has.Liability),'1',@(1,nfpp))",
+        "geoExtension": "=lookup(@(1,has.Additional OD Covers),'1',@(1,geo))",
+        "tyreMudguard": "=lookup(@(1,has.Additional OD Covers),'1',@(1,imt23))",
+        "technicalDiscount": "=lookup(@(1,has.Discounts),'1',@(1,techDiscount))",
+        "fittedWithAntiTheftDevice": "=lookup(@(1,has.Discounts),'1',@(1,antiTheft))",
+        "oemIdv": "=lookup(@(1,has.IDV0),'1',@(1,oemIdvRaw))",
+        "coverElec": "=lookup(@(1,has.IDV0),'1',@(1,elecCover))",
+        "valueElec": "@(1,elecValue)",
+        "coverNonElec": "=lookup(@(1,has.IDV0),'1',@(1,nonElecCover))",
+        "valueNonElec": "@(1,nonElecValue)",
+        "theftConversionRisk": "=lookup(@(1,has.Additional OD Covers),'1',@(1,imt43))",
+        "usageOfCommercialandPrivatePurpose": "=lookup(@(1,has.Additional OD Covers),'1',@(1,imt34))"
+      }
+    }
+  },
+  {
+    "operation": "modify-overwrite-beta",
+    "spec": {
+      "tmp": {
+        "lit": {
+          "c0": "OEM",
+          "c1": "Dummy",
+          "c2": "Dummy@Dummy.com",
+          "c3": "9999999999",
+          "c4": "MAHINDRA"
+        }
+      }
+    }
+  },
+  {
+    "operation": "shift",
+    "spec": {
+      "tmp": {
+        "typeofCover": "vehicleDetails.typeofCover",
+        "prevHolder": "vehicleDetails.isPreviousPolicyHolder",
+        "cpaCoverisRequired": "vehicleDetails.cpaCoverisRequired",
+        "cpaCoverWithInternalAgent": "vehicleDetails.cpaCoverDetails.cpaCoverWithInternalAgent",
+        "standalonePAPolicy": "vehicleDetails.cpaCoverDetails.standalonePAPolicy",
+        "noEffectiveDrivingLicense": "vehicleDetails.cpaCoverDetails.noEffectiveDrivingLicense",
+        "accidentcoverforpaiddriver": "vehicleDetails.accidentcoverforpaiddriver",
+        "legalliabilitytopaiddriver": "vehicleDetails.legalliabilitytopaiddriver",
+        "noOfDrivers": "vehicleDetails.noOfDrivers",
+        "tpriskStatutoryTPPD": "vehicleDetails.tpriskStatutoryTPPD",
+        "nfppToNonEmployees": "vehicleDetails.nfppToNonEmployees",
+        "geoExtension": "vehicleDetails.geoExtension",
+        "tyreMudguard": "vehicleDetails.tyreMudguard",
+        "usageOfCommercialandPrivatePurpose": "vehicleDetails.usageOfCommercialandPrivatePurpose",
+        "technicalDiscount": "vehicleDetails.technicalDiscount",
+        "fittedWithAntiTheftDevice": "vehicleDetails.fittedWithAntiTheftDevice",
+        "prevExpiry": "vehicleDetails.previousPolicyExpiryDate",
+        "ownership": "vehicleDetails.isCarOwnershipChanged",
+        "claimsMade": "vehicleDetails.claimsMadeInPreviousPolicy",
+        "prevPolicyType": "vehicleDetails.previousPolicyType",
+        "prevAddonsText": "vehicleDetails.addOnsOptedInPreviousPolicy",
+        "ncbprevious": "vehicleDetails.ncbprevious",
+        "usage": "vehicleDetails.usageType",
+        "regDate": "vehicleDetails.vehicleRegistrationDate",
+        "oemIdv": "vehicleDetails.oemIdv",
+        "isBiFuelKit": "vehicleDetails.isBiFuelKit",
+        "typeOfBiFuelKit": "vehicleDetails.typeOfBiFuelKit",
+        "addonValue": "vehicleDetails.addonValue",
+        "coverElec": "vehicleDetails.cover_elec_acc",
+        "valueElec": "vehicleDetails.electricalAccessories.electronicAccessoriesDetails[0].value",
+        "coverNonElec": "vehicleDetails.cover_non_elec_acc",
+        "valueNonElec": "vehicleDetails.nonElectricalAccesories.nonelectronicAccessoriesDetails[0].value",
+        "registeredAs": "vehicleDetails.vehicleRegisteredInTheNameOf",
+        "companyName": "vehicleDetails.companyNameForCar",
+        "code": {
+          "NIL": {
+            "Y": {
+              "#on": "vehicleDetails.depreciationWaiver"
+            }
+          }
+        },
+        "theftConversionRisk": "vehicleDetails.theftConversionRisk",
+        "lit": {
+          "c0": "oemPartner",
+          "c1": "proposerDetails.firstName",
+          "c2": "proposerDetails.emailId",
+          "c3": "proposerDetails.mobileNo",
+          "c4": "vehicleDetails.vehicleManufacturerName"
+        }
+      },
+      "input": {
+        "Previous Policy": {
+          "PrevPolicyNo": "vehicleDetails.previousPolicyNo",
+          "ODClaims": "vehicleDetails.claimsReported",
+          "TotalClaimAmount": "vehicleDetails.claimAmountReceived"
+        },
+        "Vehicle": {
+          "ChassisNo": "vehicleDetails.chassisNumber",
+          "YearOfManufacture": "vehicleDetails.yearOfManufacture",
+          "RegistrationNo": "vehicleDetails.registrationNumber"
+        }
+      },
+      "master": {
+        "apiKey": "authenticationDetails.apikey",
+        "agentId": "authenticationDetails.agentId",
+        "dealerCode": "dealerCode",
+        "previousInsurerName": "vehicleDetails.previousInsurerName",
+        "vehicleModelCode": "vehicleDetails.vehicleModelCode",
+        "rtoName": "vehicleDetails.rtoName",
+        "insurerState": "proposerDetails.insurerState",
+        "insuredState": "proposerDetails.insuredState"
+      }
+    }
+  }
+]
