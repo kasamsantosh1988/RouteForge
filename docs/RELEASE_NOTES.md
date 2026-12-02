@@ -1,5 +1,89 @@
 # RouteForge release notes
 
+## Unreleased: response controls, finally steps, retries and JOLT functions
+
+These additions let a partner API keep its own response format end to end, which is what the MIBL generateQuote route needs to replace the MiblWebService endpoint. **Every new key is optional. A route that does not use them behaves exactly as before**: same envelope, same status codes, same error body.
+
+### New route keys
+
+| Key | Where | What it does |
+| --- | --- | --- |
+| `responseEnvelope` | route | `standard` (default): `{uuid, status_code, error, data}`. `none`: the response JOLT output is the body, as it is |
+| `responseHttpStatus` | route | HTTP status sent for every response of the route, success or error (for example `201`). The real outcome is still in `X-Engine-Status` |
+| `errorResponseJoltSpec` | route | When a step fails, the body is this JOLT's output, built from the ctx plus `error` |
+| `errorResponseJoltSpecRules` | route | `[{condition, joltSpec}]`; the first true condition picks the error JOLT. `errorResponseJoltSpec` is the fallback |
+| `finallySteps` | route | Steps that run after success or failure, before the response is written |
+| `retry` | call step | `{maxAttempts, when, onError, delayMs}` |
+| `record` | call step | `true` keeps the request body, attempts and times under `ctx.calls.<stepId>` |
+
+**What an error JOLT and an error rule see.** The whole ctx (`input`, `rawInput`, every step's result) plus:
+
+```json
+"error": { "code": "REQUIRED_FIELD", "message": "A is required; B is required",
+           "messages": ["A is required", "B is required"], "step": "validateMandatory",
+           "httpStatus": 400, "traceId": "..." }
+```
+
+- `step` is the id of the step that failed, the innermost one when steps are nested.
+- `messages` holds every message of a failed validation step, in rule order. For any other failure it holds the single message.
+- If the error JOLT itself fails, the standard error envelope is sent.
+
+**Finally steps:**
+- They see `ctx.response`, the body about to be sent, and on failure `ctx.error`.
+- They run once, after the response body is built.
+- A failure inside a finally step is logged and does not change the response.
+- Typical use: saving the request and response to partner tables.
+
+**Retry:**
+- `when` is SpEL on the parsed response, written like `errorCheck.condition`, for example `"['status']['message'] == 'UNABLE TO PROCESS REQUEST'"`.
+- `onError: true` also calls again after a transport failure, a timeout or an HTTP error status.
+- Every attempt gets its own step-call audit row.
+- `errorCheck` runs once, on the last attempt's response.
+
+### New JOLT functions (in `modify-overwrite-beta`, `modify-default-beta`, `modify-define-beta`)
+
+| Function | Result |
+| --- | --- |
+| `=dateFormat(@(1,d),'MM/dd/yyyy','dd/MM/yyyy')` | Reformatted date; field left unset when blank or not a date |
+| `=now('dd/MM/yyyy')` | Current date/time in the pattern |
+| `=round(@(1,x))` | `Math.round`, a whole number |
+| `=decimal(@(1,x),'#.##')` | `DecimalFormat` result as a number |
+| `=scale(@(1,x),5)` | Decimal with that many places |
+| `=multiply(@(1,a),@(1,b))` | Product |
+| `=nonZero(@(1,x),9.0,0.0)` | Second argument when x is a non-zero number, else the third |
+| `=firstNonZero(@(1,a),@(1,b),0.0)` | First non-zero number, else the last argument |
+| `=lookup(@(1,x),'20','0','25','20','NA')` | Value map; an odd last argument is the default |
+| `=orElse(@(1,x),'600001')` | x when not blank, else the fallback |
+
+JOLT's own functions (`concat`, `join`, `toInteger`, ...) work as before. Functions cannot be nested inside one another: use two modify operations.
+
+### New validator: `ruleValidator`
+
+A business rule written in the route file. The request is rejected when `failWhen` is true:
+
+```json
+{ "beanRef": "ruleValidator", "fields": ["input"],
+  "params": { "failWhen": "is('Vehicle.VehicleType','PCV') and num('Vehicle.SeatingCapacity') > 6" },
+  "errorCode": "RULE", "errorMessage": "Quote couldn't be given for PCV with more than 6 seats" }
+```
+
+- **Helpers:**
+  - `is(path, value)` and `in(path, v1, v2, ...)` compare ignoring case.
+  - `blank(path)` and `missing(path)` test for absent values.
+  - `num(path)` reads a number, or null when the value is blank or not a number.
+  - `s(path)` reads text; `v(path)` reads the raw value.
+- **Paths** are read from `ctx.input`; `IDV.0.VehicleIDV` picks a list item.
+- **Restrictions:** `T(...)` type references are refused. Write `is`, not `eq`: `eq` is a SpEL operator.
+
+### Changed
+- `ValidationException` keeps each message (`messages()`), in addition to the joined text it already had.
+- `RoutesBuilder` carries every route key when it resolves `${...}` placeholders. Before, it rebuilt the route with the SOAP-era fields only.
+- Each call attempt is audited separately (one row per attempt, as before when there was one attempt).
+
+### Upgrade notes for PIE
+- `new TransactionConfig(...)` with 10 or 12 arguments and `new OrchestrationStep(...)` with 19 arguments still compile.
+- `responseEnvelope: none` and error response JOLTs are refused on SOAP routes at startup.
+
 ## Unreleased: SOAP channel
 
 RouteForge can now expose **SOAP 1.1 APIs** next to its JSON APIs. A SOAP API is a route file like any other, with `"channel": "soap"` and a `soap` block; route files that share a path form one SOAP service. The work landed in four parts:

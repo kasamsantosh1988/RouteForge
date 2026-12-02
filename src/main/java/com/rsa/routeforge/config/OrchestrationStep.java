@@ -25,10 +25,25 @@ public record OrchestrationStep(
         List<ValidationRule> fieldValidations,
         Map<String,String> extraHeaders,
         AuthConfig auth,
-        String encryptionProfile
+        String encryptionProfile,
+        RetryConfig retry,
+        Boolean record
        ) {
     @JsonCreator
     public OrchestrationStep {}
+
+    /** The shape before {@code retry} and {@code record}, kept so existing callers compile. */
+    public OrchestrationStep(String id, String type, String uri, String method, String requestJoltSpec,
+                             String responseJoltSpec, String responseVariable, Boolean useFullContext,
+                             String beanRef, String condition, List<OrchestrationStep> thenSteps,
+                             List<OrchestrationStep> elseSteps, List<OrchestrationStep> branches,
+                             List<String> requiredFields, ErrorCheckConfig errorCheck,
+                             List<ValidationRule> fieldValidations, Map<String, String> extraHeaders,
+                             AuthConfig auth, String encryptionProfile) {
+        this(id, type, uri, method, requestJoltSpec, responseJoltSpec, responseVariable, useFullContext,
+                beanRef, condition, thenSteps, elseSteps, branches, requiredFields, errorCheck,
+                fieldValidations, extraHeaders, auth, encryptionProfile, null, null);
+    }
 
     public static OrchestrationStep call(String id, String uri, String method,
                                          String requestJoltSpec, String responseJoltSpec,
@@ -53,4 +68,4 @@ public record OrchestrationStep(
         return new OrchestrationStep(id, "parallel", null, null, null, null,
                 null, null, null, null, null, null, branches,null,null,null, null,null,null);
     }
-}
+}

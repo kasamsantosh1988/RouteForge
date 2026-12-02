@@ -134,6 +134,8 @@ public class OrchestrationEngine {
         // Resolved before the try: the error path needs a codec too. resolve() never throws.
         InboundCodec codec = codecs.resolve(cfg);
         String uuid = "";
+        // Declared before the try: the error path and the finally steps read it too.
+        Map<String, Object> ctx = new HashMap<>();
         try {
             log.info(">>> Route START");
 
@@ -145,7 +147,6 @@ public class OrchestrationEngine {
                 audit.setRequestBody(rawBody);
             }
 
-            Map<String, Object> ctx = new HashMap<>();
             Map<String, Object> parsedInput = codec.parseRequest(cfg, exchange, rawBody);
             ctx.put("rawInput", parsedInput);
             if (cfg.openApiValidation() != null)
@@ -183,7 +184,12 @@ public class OrchestrationEngine {
             if (audit != null) {
                 audit.setOutcome(RouteAuditRecord.OUTCOME_SUCCESS);
             }
-            codec.writeSuccess(exchange, cfg, finalBody, uuid, traceId, audit);
+            runFinallySteps(cfg, ctx, finalBody, null, exchange);
+            if (cfg.isRawResponse()) {
+                codec.writeBody(exchange, cfg, finalBody, 200, traceId, audit);
+            } else {
+                codec.writeSuccess(exchange, cfg, finalBody, uuid, traceId, audit);
+            }
             metrics.recordSuccess(cfg.routeId(), startTime);
             log.info("<<< Route SUCCESS in {} ms", System.currentTimeMillis() - startTime);
 
@@ -210,7 +216,14 @@ public class OrchestrationEngine {
             }
 
             metrics.recordFailure(cfg.routeId(), oe.getCode(), oe.getHttpStatus(), startTime);
-            codec.writeError(exchange, cfg, oe, traceId, failedStep, uuid, audit);
+            Map<String, Object> error = errorView(oe, failedStep, traceId);
+            Object errorBody = buildErrorBody(cfg, ctx, error);
+            runFinallySteps(cfg, ctx, errorBody, error, exchange);
+            if (errorBody != null) {
+                writeErrorBody(codec, exchange, cfg, oe, errorBody, traceId, failedStep, uuid, audit);
+            } else {
+                codec.writeError(exchange, cfg, oe, traceId, failedStep, uuid, audit);
+            }
 
         } finally {
             try {
@@ -324,11 +337,105 @@ public class OrchestrationEngine {
     }
 
     // ============================================================
+    // error response JOLT and finally steps
+    // ============================================================
+
+    /** What an error JOLT, an error rule condition and a finally step see under {@code error}. */
+    private static Map<String, Object> errorView(OrchestrationException oe, String failedStep, String traceId) {
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("code", oe.getCode());
+        error.put("message", oe.getMessage());
+        error.put("step", failedStep);
+        error.put("httpStatus", oe.getHttpStatus());
+        error.put("traceId", traceId);
+        List<String> messages = oe instanceof ValidationException ve && ve.messages() != null
+                ? ve.messages()
+                : List.of(oe.getMessage() == null ? "" : oe.getMessage());
+        error.put("messages", messages);
+        return error;
+    }
+
+    /**
+     * The body an error JOLT builds from the ctx plus {@code error}, or null when the route has no
+     * error JOLT or the JOLT itself fails (the standard error envelope is sent then).
+     */
+    private Object buildErrorBody(TransactionConfig cfg, Map<String, Object> ctx, Map<String, Object> error) {
+        if (!cfg.hasErrorResponseJolt()) {
+            return null;
+        }
+        try {
+            Map<String, Object> view = new HashMap<>(ctx);
+            view.put("error", error);
+            String spec = null;
+            if (cfg.errorResponseJoltSpecRules() != null) {
+                for (ConditionalJoltSpec rule : cfg.errorResponseJoltSpecRules()) {
+                    if (evaluateCondition(rule.condition(), view)) {
+                        spec = rule.joltSpec();
+                        break;
+                    }
+                }
+            }
+            if (spec == null) {
+                spec = cfg.errorResponseJoltSpec();
+            }
+            if (spec == null) {
+                return null;
+            }
+            Object body = joltTransformer.transform(spec, view);
+            log.info("Error response after JOLT ({}) = {}", spec, body);
+            return body;
+        } catch (Throwable t) {
+            log.error("Error response JOLT failed; sending the standard error envelope", t);
+            return null;
+        }
+    }
+
+    private void writeErrorBody(InboundCodec codec, Exchange exchange, TransactionConfig cfg,
+                                OrchestrationException oe, Object errorBody, String traceId,
+                                String failedStep, String uuid, RouteAuditRecord audit) {
+        try {
+            codec.writeBody(exchange, cfg, errorBody, oe.getHttpStatus(), traceId, audit);
+        } catch (Throwable t) {
+            log.error("Writing the error response JOLT body failed; sending the standard error envelope", t);
+            codec.writeError(exchange, cfg, oe, traceId, failedStep, uuid, audit);
+        }
+    }
+
+    /**
+     * Runs the route's {@code finallySteps} after success or failure, before the response is
+     * written. They see {@code ctx.response} (the body about to be sent) and, on failure,
+     * {@code ctx.error}. A failure here is logged and never changes the response.
+     */
+    private void runFinallySteps(TransactionConfig cfg, Map<String, Object> ctx, Object responseBody,
+                                 Map<String, Object> error, Exchange exchange) {
+        if (cfg.finallySteps() == null || cfg.finallySteps().isEmpty()) {
+            return;
+        }
+        String stepIdBefore = MDC.get("stepId");
+        try {
+            if (responseBody != ctx) {          // no response JOLT: the body is the ctx itself
+                ctx.put("response", responseBody);
+            }
+            if (error != null) {
+                ctx.put("error", error);
+            }
+            executeSteps(cfg.finallySteps(), ctx, cfg.routeId(), exchange);
+        } catch (Throwable t) {
+            log.error("Finally step '{}' failed; the response is unchanged", MDC.get("stepId"), t);
+        } finally {
+            if (stepIdBefore != null) {
+                MDC.put("stepId", stepIdBefore);
+            } else {
+                MDC.remove("stepId");
+            }
+        }
+    }
+
+    // ============================================================
     // call
     // ============================================================
 
     private void executeCall(OrchestrationStep step, Map<String, Object> ctx) {
-        long callStart = System.currentTimeMillis();
         String resolvedUri = resolveUri(step, ctx);
         String method = step.method() != null ? step.method().toUpperCase() : "GET";
 
@@ -363,6 +470,63 @@ public class OrchestrationEngine {
             applyAuthHeader(step.auth(), headers);
         }
 
+        RetryConfig retry = step.retry();
+        int maxAttempts = retry != null ? retry.attempts() : 1;
+        Map<String, Object> callRecord = Boolean.TRUE.equals(step.record())
+                ? startCallRecord(ctx, step, requestBody)
+                : null;
+
+        Object rawResponse = null;
+        for (int attempt = 1; ; attempt++) {
+            if (callRecord != null) {
+                callRecord.put("attempts", attempt);
+                callRecord.put("startedAt", Instant.now().toString());
+            }
+            boolean lastAttempt = attempt >= maxAttempts;
+            try {
+                rawResponse = callOnce(step, ctx, resolvedUri, method, requestJson, headers);
+            } catch (OrchestrationException e) {
+                if (callRecord != null) {
+                    callRecord.put("endedAt", Instant.now().toString());
+                    callRecord.put("error", e.getMessage());
+                }
+                if (lastAttempt || retry == null || !retry.retriesOnError()) {
+                    throw e;
+                }
+                log.warn("Call [{}] attempt {} of {} failed ({}); calling again",
+                        step.id(), attempt, maxAttempts, e.getCode());
+                pauseBeforeRetry(retry);
+                continue;
+            }
+            if (callRecord != null) {
+                callRecord.put("endedAt", Instant.now().toString());
+                callRecord.remove("error");
+            }
+            if (lastAttempt || retry == null || !matchesRetryCondition(step, retry, rawResponse)) {
+                break;
+            }
+            log.warn("Call [{}] attempt {} of {}: retry condition met; calling again",
+                    step.id(), attempt, maxAttempts);
+            pauseBeforeRetry(retry);
+        }
+
+        if (step.errorCheck() != null) {
+            checkForBusinessError(step, rawResponse);
+        }
+        Object storedValue = step.responseJoltSpec() != null
+                ? joltTransformer.transform(step.responseJoltSpec(), rawResponse)
+                : rawResponse;
+
+        String key = step.responseVariable() != null ? step.responseVariable() : step.id();
+        ctx.put(key, storedValue);
+        logPayload("Call stored under ctx['{}']: {}", key, storedValue);
+    }
+
+    /** One HTTP exchange: send, check the status, parse. Each attempt gets its own step-call audit row. */
+    @SuppressWarnings("unchecked")
+    private Object callOnce(OrchestrationStep step, Map<String, Object> ctx, String resolvedUri, String method,
+                            String requestJson, Map<String, Object> headers) {
+        long callStart = System.currentTimeMillis();
         log.info("Call {} {}", method, resolvedUri);
         logPayload("Call request body: {}", requestJson);
         Integer status = null;
@@ -399,21 +563,54 @@ public class OrchestrationEngine {
             if (rawResponse instanceof Map<?, ?> map) {
                 ((Map<String, Object>) rawResponse).put("httpStatus", status);
             }
-
-            if (step.errorCheck() != null) {
-                checkForBusinessError(step, rawResponse);
-            }
-            Object storedValue = step.responseJoltSpec() != null
-                    ? joltTransformer.transform(step.responseJoltSpec(), rawResponse)
-                    : rawResponse;
-
-            String key = step.responseVariable() != null ? step.responseVariable() : step.id();
-            ctx.put(key, storedValue);
-            logPayload("Call stored under ctx['{}']: {}", key, storedValue);
             outcome = StepCallAuditRecord.OUTCOME_SUCCESS;
+            return rawResponse;
         } finally {
             recordStepCallAudit(step, ctx, resolvedUri, method, requestJson, rawResponseJson,
                     status, outcome, callStart);
+        }
+    }
+
+    /**
+     * {@code ctx.calls.<stepId>}: the request body, attempts and times of a call step that sets
+     * {@code "record": true}. Finally steps read it, for example to log the downstream request.
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> startCallRecord(Map<String, Object> ctx, OrchestrationStep step,
+                                                       Object requestBody) {
+        Map<String, Object> calls = ctx.get("calls") instanceof Map<?, ?> m
+                ? (Map<String, Object>) m
+                : new LinkedHashMap<>();
+        ctx.put("calls", calls);
+        Map<String, Object> callRecord = new LinkedHashMap<>();
+        callRecord.put("request", requestBody);
+        callRecord.put("attempts", 0);
+        calls.put(step.id(), callRecord);
+        return callRecord;
+    }
+
+    private boolean matchesRetryCondition(OrchestrationStep step, RetryConfig retry, Object rawResponse) {
+        if (retry.when() == null || retry.when().isBlank() || !(rawResponse instanceof Map<?, ?> responseMap)) {
+            return false;
+        }
+        try {
+            StandardEvaluationContext evalCtx = new StandardEvaluationContext(responseMap);
+            return Boolean.TRUE.equals(new SpelExpressionParser()
+                    .parseExpression(retry.when()).getValue(evalCtx, Boolean.class));
+        } catch (Exception e) {
+            log.warn("Call [{}] retry.when failed to evaluate, not retrying: {}", step.id(), e.getMessage());
+            return false;
+        }
+    }
+
+    private static void pauseBeforeRetry(RetryConfig retry) {
+        if (retry.delayMs() == null || retry.delayMs() <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(retry.delayMs());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

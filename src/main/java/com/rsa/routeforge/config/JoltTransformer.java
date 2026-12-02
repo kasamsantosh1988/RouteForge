@@ -2,6 +2,7 @@ package com.rsa.routeforge.config;
 
 import com.bazaarvoice.jolt.Chainr;
 import com.bazaarvoice.jolt.JsonUtils;
+import com.rsa.routeforge.jolt.RouteForgeChainrInstantiator;
 import com.rsa.routeforge.error.ErrorCode;
 import com.rsa.routeforge.error.OrchestrationException;
 import org.springframework.stereotype.Component;
@@ -96,7 +97,7 @@ public class JoltTransformer {
 
                     extractOutputPaths(specification);
             outputPathCache.put(specPath, Collections.unmodifiableSet(outputPaths));
-            return Chainr.fromSpec(specification);
+            return Chainr.fromSpec(specification, new RouteForgeChainrInstantiator());
         } catch (OrchestrationException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -390,4 +391,4 @@ public class JoltTransformer {
             throw new OrchestrationException(ErrorCode.CONFIG_ERROR, "JOLT spec path must not be null or blank");
         }
     }
-}
+}
