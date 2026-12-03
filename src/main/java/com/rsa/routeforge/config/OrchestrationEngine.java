@@ -562,6 +562,12 @@ public class OrchestrationEngine {
             //Added this line bcoz payment callback api giving http status alone with empty response body
             if (rawResponse instanceof Map<?, ?> map) {
                 ((Map<String, Object>) rawResponse).put("httpStatus", status);
+                // A 3xx is a normal answer here (redirects are not followed): keep where it points, so
+                // a later step, condition or response JOLT can use it.
+                String location = result.getMessage().getHeader("Location", String.class);
+                if (location != null) {
+                    ((Map<String, Object>) rawResponse).put("location", location);
+                }
             }
             outcome = StepCallAuditRecord.OUTCOME_SUCCESS;
             return rawResponse;
@@ -636,9 +642,12 @@ public class OrchestrationEngine {
         if (result.getException() != null) {
             throw translator.translateDownstream(result.getException(), step.id());
         }
-        if (step.encryptionProfile() != null) {
+        // A redirect (302) or a 204 carries no body: there is nothing to decrypt, and the empty body
+        // must not be parsed as an encrypted envelope. callOnce stores the status and Location instead.
+        String encryptedRaw = step.encryptionProfile() != null ? result.getMessage().getBody(String.class) : null;
+        if (step.encryptionProfile() != null && StringUtils.isNotBlank(encryptedRaw)) {
             Map<String, Object> parsedOutput = new HashMap<>();
-            String raw = result.getMessage().getBody(String.class);
+            String raw = encryptedRaw;
             EncryptedEnvelope envelope = null;
             try {
                 envelope = objectMapper.readValue(raw, EncryptedEnvelope.class);
