@@ -51,12 +51,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.nilDepSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.depreciationWaiver)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.depreciationWaiverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.depreciationWaiverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.depreciationWaiverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.depreciationWaiverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.nilDepSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.DEPRECIATION_WAIVER)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.depreciationWaiverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.depreciationWaiverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.depreciationWaiverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.depreciationWaiverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "CON": {
                   "#CON": "tmp.rows[&3].ADDONCODE",
@@ -65,12 +65,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.consumableCoverSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.consumableCover)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.consumableCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.consumableCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.consumableCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.consumableCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.consumableCoverSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.CONSUMABLE_COVER)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.consumableCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.consumableCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.consumableCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.consumableCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "ENG": {
                   "#ENG": "tmp.rows[&3].ADDONCODE",
@@ -79,12 +79,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.engineProtectorSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.engineProtector)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.aggravationUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.aggravationCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.aggravationRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.aggravationFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.engineProtectorSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.ENGINE_PROTECTOR)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.aggravationUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.aggravationCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.aggravationRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.aggravationFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "BAT": {
                   "#BAT": "tmp.rows[&3].ADDONCODE",
@@ -93,12 +93,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.evProtectionSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.evProtectionCoverPremium)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.evProtectionCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.evProtectionCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.evProtectionCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.evProtectionCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.evProtectionSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.EV_PROTECTION_PREMIUM)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.evProtectionCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.evProtectionCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.evProtectionCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.evProtectionCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "TYC": {
                   "#TYC": "tmp.rows[&3].ADDONCODE",
@@ -107,12 +107,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.tyreCoverSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.tyreCover)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.tyreCoverClauseCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.tyreCoverClauseCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.tyreCoverClauseCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.tyreCoverClauseCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.TYRE_COVER_SELECTED)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.TYRE_COVER)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.tyreCoverClauseCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.tyreCoverClauseCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.tyreCoverClauseCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.tyreCoverClauseCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "KEY": {
                   "#KEY": "tmp.rows[&3].ADDONCODE",
@@ -121,12 +121,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.keyReplacementSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.keyReplacement)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.keyReplacementCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.keyReplacementCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.keyReplacementCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.keyReplacementCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.keyReplacementSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.KEY_REPLACEMENT)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.keyReplacementCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.keyReplacementCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.keyReplacementCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.keyReplacementCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "PBG": {
                   "#PBG": "tmp.rows[&3].ADDONCODE",
@@ -135,12 +135,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.lossOfBaggageSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.lossOfBaggage)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.lossOfBaggageUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.lossOfBaggageCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.lossOfBaggageRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.lossOfBaggageFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.lossOfBaggageSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.LOSS_OF_BAGGAGE)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.lossOfBaggageUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.lossOfBaggageCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.lossOfBaggageRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.lossOfBaggageFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "RTI": {
                   "#RTI": "tmp.rows[&3].ADDONCODE",
@@ -149,12 +149,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.vehicleReplacementSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.vehicleReplacementCover)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.vehicleReplacementSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.VEHICLE_REPLACEMENT_COVER)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "NVR": {
                   "#NVR": "tmp.rows[&3].ADDONCODE",
@@ -163,12 +163,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.vehicleReplacementSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.vehicleReplacementCover)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.vehicleReplacementCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.vehicleReplacementSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.VEHICLE_REPLACEMENT_COVER)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.vehicleReplacementCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 },
                 "EME": {
                   "#EME": "tmp.rows[&3].ADDONCODE",
@@ -177,12 +177,12 @@
                     "tmp.rows[&3].PACKAGENAME",
                     "tmp.rows[&3].ADDONNAME"
                   ],
-                  "@(6,d2c.data.selectedAddons.emergencyMedicalExpensesCoverSelected)": "tmp.rows[&3].selected",
-                  "@(6,d2c.data.odPremium.emergencyMedicalExpensesCover)": "tmp.rows[&3].premRaw",
-                  "@(6,d2c.data.selectedAddonRates.emergencyMedicalExpensesCoverUIN)": "tmp.rows[&3].uinRaw",
-                  "@(6,d2c.data.selectedAddonRates.emergencyMedicalExpensesCoverCalcOn)": "tmp.rows[&3].calcRaw",
-                  "@(6,d2c.data.selectedAddonRates.emergencyMedicalExpensesCoverRate)": "tmp.rows[&3].rateRaw",
-                  "@(6,d2c.data.selectedAddonRates.emergencyMedicalExpensesCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
+                  "@(6,d2c.DATA.SELECTED_ADDONS.emergencyMedicalExpensesCoverSelected)": "tmp.rows[&3].selected",
+                  "@(6,d2c.DATA.OD_PREMIUM.EMERGENCY_MEDICAL_EXPENSES_COVER)": "tmp.rows[&3].premRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.emergencyMedicalExpensesCoverUIN)": "tmp.rows[&3].uinRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.emergencyMedicalExpensesCoverCalcOn)": "tmp.rows[&3].calcRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.emergencyMedicalExpensesCoverRate)": "tmp.rows[&3].rateRaw",
+                  "@(6,d2c.DATA.SELECTED_ADDON_RATES.emergencyMedicalExpensesCoverFixedAmt)": "tmp.rows[&3].fixedRaw"
                 }
               }
             }
@@ -195,37 +195,37 @@
     "operation": "modify-overwrite-beta",
     "spec": {
       "tmp": {
-        "vehiclePremRaw": "=orElse(@(2,d2c.data.odPremium.basicPremiumAndNonElectricalAccessories),0)",
-        "elecPremRaw": "=orElse(@(2,d2c.data.odPremium.electricalAccessories),0)",
-        "nonElecPremRaw": "=orElse(@(2,d2c.data.odPremium.nonElectricalAccessories),0)",
-        "bifuelPremRaw": "=orElse(@(2,d2c.data.odPremium.biFuelKit),0)",
-        "netOdRaw": "=orElse(@(2,d2c.data.odPremium.totalOdPremium),0)",
-        "compDedRaw": "=orElse(@(2,d2c.data.compDeductible),0)",
-        "ncbAmtRaw": "=orElse(@(2,d2c.data.odPremium.noClaimBonus),0)",
-        "ncbPerRaw": "=orElse(@(2,d2c.data.sysNcb),0)",
-        "geoPremRaw": "=orElse(@(2,d2c.data.odPremium.geoExtension),0)",
-        "antiTheftAmtRaw": "=orElse(@(2,d2c.data.odPremium.antiTheftDiscount),0)",
-        "basicTplRaw": "=orElse(@(2,d2c.data.liability.basicPremiumIncludingPremiumForTppd),0)",
-        "bifuelTpRaw": "=orElse(@(2,d2c.data.liability.biFuelKitCng),0)",
-        "geoTpRaw": "=orElse(@(2,d2c.data.liability.tpGeoExtension),0)",
-        "paPaidRaw": "=orElse(@(2,d2c.data.liability.paCoverToPaidDriver),0)",
-        "paOwnerRaw": "=orElse(@(2,d2c.data.liability.underSectionIIIOwnerDriver),0)",
-        "paUnnamedRaw": "=orElse(@(2,d2c.data.liability.unnamedPassengrs),0)",
-        "llPaidRaw": "=orElse(@(2,d2c.data.liability.toPaidDrivers),0)",
-        "netLiabRaw": "=orElse(@(2,d2c.data.liability.totalLiabilityPremium),0)",
-        "totalPremRaw": "=orElse(@(2,d2c.data.packagePremium),0)",
-        "handicapRaw": "=orElse(@(2,d2c.data.odPremium.physicallyChallenged),0)",
-        "volDiscRaw": "=orElse(@(2,d2c.data.odPremium.voluntaryDeductable),0)",
-        "aaDiscRaw": "=orElse(@(2,d2c.data.odPremium.automobileAssociationDiscount),0)",
-        "llOtherEmpRaw": "=orElse(@(2,d2c.data.liability.toEmployeses),0)",
-        "sgstDec": "=decimal(@(2,d2c.data.sgst),'#.##')",
-        "utgstDec": "=decimal(@(2,d2c.data.utgst),'#.##')",
-        "cgstDec": "=decimal(@(2,d2c.data.cgst),'#.##')",
-        "igstDec": "=decimal(@(2,d2c.data.igst),'#.##')",
-        "grossDec": "=decimal(@(2,d2c.data.grossPremium),'#.##')",
-        "tr100": "=multiply(@(2,d2c.data.tariffRate),100)",
-        "disc100": "=multiply(@(2,d2c.data.finalDiscount),-100)",
-        "quoteNo": "=orElse(@(2,d2c.data.quoteId),'')",
+        "vehiclePremRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.BASIC_PREMIUM_AND_NON_ELECTRICAL_ACCESSORIES),0)",
+        "elecPremRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.ELECTRICAL_ACCESSORIES),0)",
+        "nonElecPremRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.NON_ELECTRICAL_ACCESSORIES),0)",
+        "bifuelPremRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.BI_FUEL_KIT),0)",
+        "netOdRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.TOTAL_OD_PREMIUM),0)",
+        "compDedRaw": "=orElse(@(2,d2c.DATA.COMPULSORY_DEDUCTIBLE),0)",
+        "ncbAmtRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.NO_CLAIM_BONUS),0)",
+        "ncbPerRaw": "=orElse(@(2,d2c.DATA.SYSNCB),0)",
+        "geoPremRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.OD_GEO_EXTENSION),0)",
+        "antiTheftAmtRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.ANTI_THEFT_DISCOUNT),0)",
+        "basicTplRaw": "=orElse(@(2,d2c.DATA.LIABILITY.BASIC_PREMIUM_INCLUDING_PREMIUM_FOR_TPPD),0)",
+        "bifuelTpRaw": "=orElse(@(2,d2c.DATA.LIABILITY.BI_FUEL_KIT_CNG),0)",
+        "geoTpRaw": "=orElse(@(2,d2c.DATA.LIABILITY.TP_GEO_EXTENSION),0)",
+        "paPaidRaw": "=orElse(@(2,d2c.DATA.LIABILITY.PA_COVER_TO_PAID_DRIVER),0)",
+        "paOwnerRaw": "=orElse(@(2,d2c.DATA.LIABILITY.UNDER_SECTION_III_OWNER_DRIVER),0)",
+        "paUnnamedRaw": "=orElse(@(2,d2c.DATA.LIABILITY.UNNAMED_PASSENGRS),0)",
+        "llPaidRaw": "=orElse(@(2,d2c.DATA.LIABILITY.TO_PAID_DRIVERS),0)",
+        "netLiabRaw": "=orElse(@(2,d2c.DATA.LIABILITY.TOTAL_LIABILITY_PREMIUM),0)",
+        "totalPremRaw": "=orElse(@(2,d2c.DATA.PACKAGE_PREMIUM),0)",
+        "handicapRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.PHYSICALLY_CHALLENGED_DISCOUNT),0)",
+        "volDiscRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.VOLUNTARY_DEDUCTABLE),0)",
+        "aaDiscRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.AUTOMOBILE_ASSOCIATION_DISCOUNT),0)",
+        "llOtherEmpRaw": "=orElse(@(2,d2c.DATA.LIABILITY.TO_EMPLOYESES),0)",
+        "sgstDec": "=decimal(@(2,d2c.DATA.SGST),'#.##')",
+        "utgstDec": "=decimal(@(2,d2c.DATA.UTGST),'#.##')",
+        "cgstDec": "=decimal(@(2,d2c.DATA.CGST),'#.##')",
+        "igstDec": "=decimal(@(2,d2c.DATA.IGST),'#.##')",
+        "grossDec": "=decimal(@(2,d2c.DATA.GROSS_PREMIUM),'#.##')",
+        "tr100": "=multiply(@(2,d2c.DATA.TARIFF_RATE),100)",
+        "disc100": "=multiply(@(2,d2c.DATA.FINAL_DISCOUNT),-100)",
+        "quoteNo": "=orElse(@(2,d2c.DATA.QUOTE_ID),'')",
         "tenureRaw": "=orElse(@(2,input.IDV0.Tenure),0)",
         "rtoZone": "=orElse(@(2,input.Vehicle.RTOZoneCode),'')",
         "processedDate": "=now('dd/MM/yyyy')",
@@ -344,14 +344,14 @@
     "spec": {
       "tmp": {
         "rsaKey": "=concat(@(1,code.RSA),'-',@(1,code.LAC))",
-        "rsaSel": "=toUpper(@(2,d2c.data.selectedAddons.roadSideAssistanceSelected))",
-        "rsaTotalRaw": "=orElse(@(2,d2c.data.odPremium.roadSideAssistanceCover),0)",
+        "rsaSel": "=toUpper(@(2,d2c.DATA.SELECTED_ADDONS.roadSideAssistanceSelected))",
+        "rsaTotalRaw": "=orElse(@(2,d2c.DATA.OD_PREMIUM.ROADSIDE_ASSISTANCE_COVER),0)",
         "mRsaRaw": "=orElse(@(2,master.maintainedRSAPremium),0)",
         "mLacRaw": "=orElse(@(2,master.maintainedLACPremium),0)",
-        "rsaUinRates": "=orElse(@(2,d2c.data.selectedAddonRates.roadSideAssistanceCoverUIN),'')",
-        "rsaCalcOn": "=orElse(@(2,d2c.data.selectedAddonRates.roadSideAssistanceCoverCalcOn),'')",
-        "rsaFixedRaw": "=orElse(@(2,d2c.data.selectedAddonRates.roadSideAssistanceCoverFixedAmt),0)",
-        "rsaRateScaled": "=scale(@(2,d2c.data.selectedAddonRates.roadSideAssistanceCoverRate),5)"
+        "rsaUinRates": "=orElse(@(2,d2c.DATA.SELECTED_ADDON_RATES.roadSideAssistanceCoverUIN),'')",
+        "rsaCalcOn": "=orElse(@(2,d2c.DATA.SELECTED_ADDON_RATES.roadSideAssistanceCoverCalcOn),'')",
+        "rsaFixedRaw": "=orElse(@(2,d2c.DATA.SELECTED_ADDON_RATES.roadSideAssistanceCoverFixedAmt),0)",
+        "rsaRateScaled": "=scale(@(2,d2c.DATA.SELECTED_ADDON_RATES.roadSideAssistanceCoverRate),5)"
       }
     }
   },

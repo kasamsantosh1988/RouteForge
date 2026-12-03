@@ -1,56 +1,52 @@
 {
- "status": {
-  "statusCode": "S-0002",
-  "message": "Premium Calculated Successfully"
- },
- "data": {
-  "quoteId": "QVPC0000001",
-  "tariffRate": "0.03191",
-  "finalDiscount": "0.5",
-  "sysNcb": "25",
-  "compDeductible": "1000",
-  "packagePremium": "15234.6",
-  "grossPremium": "17976.83",
-  "sgst": "1371.11",
-  "cgst": "1371.11",
-  "igst": "0",
-  "odPremium": {
-   "basicPremiumAndNonElectricalAccessories": "8123.45",
-   "electricalAccessories": "200",
-   "nonElectricalAccessories": "0",
-   "biFuelKit": "0",
-   "totalOdPremium": "9200.4",
-   "noClaimBonus": "-2030.9",
-   "geoExtension": "0",
-   "antiTheftDiscount": "0",
-   "physicallyChallenged": "0",
-   "voluntaryDeductable": "0",
-   "automobileAssociationDiscount": "0",
-   "depreciationWaiver": "1500.5",
-   "consumableCover": "300.2",
-   "roadSideAssistanceCover": "150",
-   "keyReplacement": "250",
-   "tyreCover": "0"
+ "DATA": {
+  "QUOTE_ID": "QVPC0000001",
+  "TARIFF_RATE": "0.03191",
+  "FINAL_DISCOUNT": "0.5",
+  "SYSNCB": "25",
+  "COMPULSORY_DEDUCTIBLE": "1000",
+  "PACKAGE_PREMIUM": "15234.6",
+  "GROSS_PREMIUM": "17976.83",
+  "SGST": "1371.11",
+  "CGST": "1371.11",
+  "IGST": "0",
+  "OD_PREMIUM": {
+   "BASIC_PREMIUM_AND_NON_ELECTRICAL_ACCESSORIES": "8123.45",
+   "ELECTRICAL_ACCESSORIES": "200",
+   "NON_ELECTRICAL_ACCESSORIES": "0",
+   "BI_FUEL_KIT": "0",
+   "TOTAL_OD_PREMIUM": "9200.4",
+   "NO_CLAIM_BONUS": "-2030.9",
+   "OD_GEO_EXTENSION": "0",
+   "ANTI_THEFT_DISCOUNT": "0",
+   "PHYSICALLY_CHALLENGED_DISCOUNT": "0",
+   "VOLUNTARY_DEDUCTABLE": "0",
+   "AUTOMOBILE_ASSOCIATION_DISCOUNT": "0",
+   "DEPRECIATION_WAIVER": "1500.5",
+   "CONSUMABLE_COVER": "300.2",
+   "ROADSIDE_ASSISTANCE_COVER": "150",
+   "KEY_REPLACEMENT": "250",
+   "TYRE_COVER": "0"
   },
-  "liability": {
-   "basicPremiumIncludingPremiumForTppd": "3416",
-   "biFuelKitCng": "0",
-   "tpGeoExtension": "0",
-   "paCoverToPaidDriver": "0",
-   "underSectionIIIOwnerDriver": "375",
-   "unnamedPassengrs": "0",
-   "toPaidDrivers": "50",
-   "toEmployeses": "0",
-   "totalLiabilityPremium": "3841"
+  "LIABILITY": {
+   "BASIC_PREMIUM_INCLUDING_PREMIUM_FOR_TPPD": "3416",
+   "BI_FUEL_KIT_CNG": "0",
+   "TP_GEO_EXTENSION": "0",
+   "PA_COVER_TO_PAID_DRIVER": "0",
+   "UNDER_SECTION_III_OWNER_DRIVER": "375",
+   "UNNAMED_PASSENGRS": "0",
+   "TO_PAID_DRIVERS": "50",
+   "TO_EMPLOYESES": "0",
+   "TOTAL_LIABILITY_PREMIUM": "3841"
   },
-  "selectedAddons": {
+  "SELECTED_ADDONS": {
    "nilDepSelected": "Yes",
    "consumableCoverSelected": "Yes",
    "roadSideAssistanceSelected": "Yes",
    "keyReplacementSelected": "No",
-   "tyreCoverSelected": "Yes"
+   "TYRE_COVER_SELECTED": "Yes"
   },
-  "selectedAddonRates": {
+  "SELECTED_ADDON_RATES": {
    "depreciationWaiverUIN": "IRDAN102RP0010V01",
    "depreciationWaiverCalcOn": "IDV",
    "depreciationWaiverRate": "0.003001234",
@@ -63,5 +59,9 @@
    "roadSideAssistanceCoverFixedAmt": "0",
    "roadSideAssistanceCoverRate": "0"
   }
+ },
+ "Status": {
+  "StatusCode": "S-0002",
+  "Message": "Premium Calculated Successfully"
  }
 }

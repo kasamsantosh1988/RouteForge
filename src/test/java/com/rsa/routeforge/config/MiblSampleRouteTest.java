@@ -146,7 +146,7 @@ class MiblSampleRouteTest {
 
     @Test
     void d2cBusinessErrorIsRetriedAndAnswered() throws Exception {
-        String failing = "{\"status\":{\"statusCode\":\"E-0001\",\"message\":\"UNABLE TO PROCESS REQUEST\"}}";
+        String failing = "{\"Status\":{\"StatusCode\":\"E-0001\",\"Message\":\"UNABLE TO PROCESS REQUEST\"}}";
         when(producer.request(anyString(), any(Processor.class))).thenReturn(reply(failing), reply(failing), reply(failing));
 
         Exchange ex = run(resource("request-pcp.json"));
@@ -208,7 +208,7 @@ class MiblSampleRouteTest {
     @Test
     void d2cWithoutDataAnswersFailed() throws Exception {
         when(producer.request(anyString(), any(Processor.class)))
-                .thenReturn(reply("{\"status\":{\"statusCode\":\"S-0002\",\"message\":\"ok\"}}"));
+                .thenReturn(reply("{\"Status\":{\"StatusCode\":\"S-0002\",\"Message\":\"ok\"}}"));
 
         JsonNode body = body(run(resource("request-pcp.json")));
 

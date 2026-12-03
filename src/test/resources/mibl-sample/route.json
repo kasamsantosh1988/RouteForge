@@ -251,12 +251,12 @@
             "maxAttempts": 3,
             "onError": true,
             "delayMs": 0,
-            "when": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode']) and {'Failed to process the Quote Request','UNABLE TO PROCESS REQUEST','Premium Calculated Failed','Premium Calculated Failure'}.contains(['status']['message'])"
+            "when": "['Status'] != null and !'S-0002'.equalsIgnoreCase(['Status']['StatusCode']) and {'Failed to process the Quote Request','UNABLE TO PROCESS REQUEST','Premium Calculated Failed','Premium Calculated Failure'}.contains(['Status']['Message'])"
           },
           "record": true,
           "errorCheck": {
-            "condition": "['status'] != null and !'S-0002'.equalsIgnoreCase(['status']['statusCode'])",
-            "messageField": "status.message",
+            "condition": "['Status'] != null and !'S-0002'.equalsIgnoreCase(['Status']['StatusCode'])",
+            "messageField": "Status.Message",
             "defaultCode": "D2C_BUSINESS_ERROR",
             "httpStatus": 201
           }
@@ -352,11 +352,11 @@
   ],
   "responseJoltSpecRules": [
     {
-      "condition": "d2c['status'] == null and d2c['Status'] == null",
+      "condition": "d2c['Status'] == null",
       "joltSpec": "partners/mibl/jolt/quote-d2c-failed-response.jolt.json"
     },
     {
-      "condition": "d2c['data'] == null and d2c['DATA'] == null",
+      "condition": "d2c['DATA'] == null",
       "joltSpec": "partners/mibl/jolt/quote-nodata-response.jolt.json"
     },
     {
