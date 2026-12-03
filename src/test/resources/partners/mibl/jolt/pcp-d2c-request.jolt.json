@@ -237,7 +237,7 @@
     "operation": "shift",
     "spec": {
       "tmp": {
-        "productName": "vehicleDetails.productName",
+        "productName": "vehicleDetails.ProductName",
         "typeOfCover": "vehicleDetails.typeOfCover",
         "cpaCoverisRequired": "vehicleDetails.cpaCoverisRequired",
         "cpaPolicyTermOut": "vehicleDetails.cpaPolicyTerm",

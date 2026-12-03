@@ -161,6 +161,17 @@ class MiblSampleRouteTest {
     }
 
     @Test
+    void goodsCarryingBusinessErrorUsesTheWireStatusBlock() throws Exception {
+        String failing = "{\"Status\":{\"StatusCode\":\"E-0005\",\"Message\":\"Premium Calculated Failed\"}}";
+        when(producer.request(anyString(), any(Processor.class))).thenReturn(reply(failing), reply(failing), reply(failing));
+
+        JsonNode body = body(run(resource("request-gcv.json")));
+
+        verify(producer, times(3)).request(anyString(), any(Processor.class));
+        assertEquals("Premium Calculated Failed" + SUFFIX, body.at("/Quote/Remarks").asText());
+    }
+
+    @Test
     void d2cNotReachableIsRetriedAndAnswered() throws Exception {
         when(producer.request(anyString(), any(Processor.class))).thenThrow(new RuntimeException("connection reset"));
 
