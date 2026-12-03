@@ -126,20 +126,11 @@ public class RoutesBuilder extends RouteBuilder {
                 ? resolveStepList(config.steps())
                 : null;
 
-        return new TransactionConfig(
-                config.routeId(),
-                config.path(),
-                config.partnerCode(),
-                config.requestJoltSpec(),
-                resolvedSteps,
-                config.responseJoltSpec(),
-                config.encryptionProfile(),
-                config.httpMethod(),
-                config.responseJoltSpecRules(),
-                config.openApiValidation(),
-                config.channel(),
-                resolveSoap(config.soap())
-        );
+        List<OrchestrationStep> resolvedFinallySteps = config.finallySteps() != null
+                ? resolveStepList(config.finallySteps())
+                : null;
+
+        return config.withSteps(resolvedSteps, resolvedFinallySteps, resolveSoap(config.soap()));
     }
 
     /** Property placeholders are allowed in the WSDL location and public URL, e.g. ${pie.public-url}. */
@@ -207,7 +198,9 @@ public class RoutesBuilder extends RouteBuilder {
                 step.fieldValidations(),
                 step.extraHeaders(),
                 step.auth(),
-                step.encryptionProfile()
+                step.encryptionProfile(),
+                step.retry(),
+                step.record()
         );
     }
 

@@ -1,0 +1,4 @@
+[{"operation":"shift","spec":{"error":{"messages":{"*":"_f[0].list[]"}}}},
+ {"operation":"modify-overwrite-beta","spec":{"Remarks":"=join(',',@(1,_f[0].list))"}},
+ {"operation":"modify-overwrite-beta","spec":{"Remarks":"=concat('Mandatory Fields: ',@(1,Remarks))"}},
+ {"operation":"remove","spec":{"_f":""}}]

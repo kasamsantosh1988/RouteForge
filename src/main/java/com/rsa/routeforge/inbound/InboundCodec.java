@@ -49,4 +49,14 @@ public interface InboundCodec {
      */
     void writeError(Exchange exchange, TransactionConfig cfg, OrchestrationException error,
                     String traceId, String failedStep, String uuid, RouteAuditRecord audit);
+
+    /**
+     * Writes {@code body} as it is, without the standard envelope. Used when a route sets
+     * {@code responseEnvelope: none}, and for bodies built by an error response JOLT.
+     * Codecs that have no raw form refuse it; the route validator keeps such routes from loading.
+     */
+    default void writeBody(Exchange exchange, TransactionConfig cfg, Object body, int logicalStatus,
+                           String traceId, RouteAuditRecord audit) {
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " cannot write a body without its envelope");
+    }
 }

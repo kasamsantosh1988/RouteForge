@@ -80,6 +80,7 @@ public class RouteConfigValidator {
         validateSteps(cfg.steps(), where, "steps", 0, errors);
 
         validateChannel(cfg, where, errors);
+        validateResponseControls(cfg, where, errors);
 
         if (!errors.isEmpty()) {
             log.warn("Route validation failed: file={}, routeId={}, errors={}",fileName, cfg.routeId(), errors.size());
@@ -126,6 +127,9 @@ public class RouteConfigValidator {
 
         checkSpec(step.requestJoltSpec(), where + " " + at + " requestJoltSpec", errors);
         checkSpec(step.responseJoltSpec(), where + " " + at + " responseJoltSpec", errors);
+        if ((step.retry() != null || step.record() != null) && !"call".equals(step.type())) {
+            errors.add(where + " " + at + ": retry and record apply to call steps only");
+        }
 
         switch (step.type()) {
             case "call" -> validateCall(step, where, at, errors);
@@ -181,6 +185,49 @@ public class RouteConfigValidator {
         }
     }
 
+    /**
+     * {@code responseEnvelope}, {@code responseHttpStatus}, the error JOLTs and {@code finallySteps}.
+     * All are optional; a route without them is checked exactly as before.
+     */
+    private void validateResponseControls(TransactionConfig cfg, String where, List<String> errors) {
+        if (cfg.responseEnvelope() != null && !TransactionConfig.ENVELOPES.contains(cfg.responseEnvelope())) {
+            errors.add(where + ": unknown responseEnvelope '" + cfg.responseEnvelope()
+                    + "', expected one of " + TransactionConfig.ENVELOPES);
+        }
+        if (cfg.responseHttpStatus() != null
+                && (cfg.responseHttpStatus() < 100 || cfg.responseHttpStatus() > 599)) {
+            errors.add(where + ": responseHttpStatus must be between 100 and 599 but was " + cfg.responseHttpStatus());
+        }
+        if (cfg.responseJoltSpecRules() != null) {
+            checkRules(cfg.responseJoltSpecRules(), where + " responseJoltSpecRules", errors);
+        }
+        checkSpec(cfg.errorResponseJoltSpec(), where + " errorResponseJoltSpec", errors);
+        if (cfg.errorResponseJoltSpecRules() != null) {
+            checkRules(cfg.errorResponseJoltSpecRules(), where + " errorResponseJoltSpecRules", errors);
+        }
+        validateSteps(cfg.finallySteps(), where, "finallySteps", 0, errors);
+        if (cfg.isSoap() && (cfg.isRawResponse() || cfg.hasErrorResponseJolt())) {
+            errors.add(where + ": responseEnvelope none and error response JOLTs are not supported on SOAP routes");
+        }
+    }
+
+    private void checkRules(List<ConditionalJoltSpec> rules, String label, List<String> errors) {
+        for (int i = 0; i < rules.size(); i++) {
+            ConditionalJoltSpec rule = rules.get(i);
+            String at = label + "[" + i + "]";
+            if (rule == null || isBlank(rule.condition()) || isBlank(rule.joltSpec())) {
+                errors.add(at + ": condition and joltSpec are required");
+                continue;
+            }
+            try {
+                new SpelExpressionParser().parseExpression(rule.condition());
+            } catch (Exception e) {
+                errors.add(at + ": condition is not valid SpEL: " + e.getMessage());
+            }
+            checkSpec(rule.joltSpec(), at + " joltSpec", errors);
+        }
+    }
+
     private void validateCall(OrchestrationStep step, String where, String at, List<String> errors) {
         if (isBlank(step.uri())) {
             errors.add(where + " " + at + ": call requires a uri");
@@ -204,6 +251,22 @@ public class RouteConfigValidator {
         }
         if (step.method() != null && !ALLOWED_METHODS.contains(step.method().toUpperCase())) {
             errors.add(where + " " + at + ": unsupported method '" + step.method() + "'");
+        }
+        RetryConfig retry = step.retry();
+        if (retry != null) {
+            if (retry.maxAttempts() != null && (retry.maxAttempts() < 1 || retry.maxAttempts() > 10)) {
+                errors.add(where + " " + at + ": retry.maxAttempts must be between 1 and 10");
+            }
+            if (retry.delayMs() != null && (retry.delayMs() < 0 || retry.delayMs() > 60000)) {
+                errors.add(where + " " + at + ": retry.delayMs must be between 0 and 60000");
+            }
+            if (!isBlank(retry.when())) {
+                try {
+                    new SpelExpressionParser().parseExpression(retry.when());
+                } catch (Exception e) {
+                    errors.add(where + " " + at + ": retry.when is not valid SpEL: " + e.getMessage());
+                }
+            }
         }
     }
 

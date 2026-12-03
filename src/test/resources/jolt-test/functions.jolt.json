@@ -1,0 +1,15 @@
+[{"operation":"modify-overwrite-beta","spec":{
+ "date":"=dateFormat(@(1,in),'MM/dd/yyyy','dd/MM/yyyy')",
+ "badDate":"=dateFormat(@(1,missing),'MM/dd/yyyy','dd/MM/yyyy')",
+ "rounded":"=round(@(1,x))",
+ "twoDp":"=decimal(@(1,y),'#.##')",
+ "times100":"=multiply(@(1,y),100)",
+ "scaled":"=scale(@(1,y),5)",
+ "gstPer":"=nonZero(@(1,zero),9.0,0.0)",
+ "gstPer2":"=nonZero(@(1,x),9.0,0.0)",
+ "first":"=firstNonZero(@(1,zero),@(1,x),0.0)",
+ "ncb":"=lookup(@(1,cf),'20','0','25','20','45','35')",
+ "ncbOther":"=lookup(@(1,other),'20','0','25','20')",
+ "ncbDefault":"=lookup(@(1,other),'20','0','NA')",
+ "pin":"=orElse(@(1,blank),'600001')",
+ "today":"=now('yyyy')"}}]

@@ -164,22 +164,44 @@ public class JsonCodec implements InboundCodec {
      * The wire status is 200 for every outcome by default (see {@code engine.http.propagate-status}),
      * so the true status is always published as {@value EngineHeaders#ENGINE_STATUS_HEADER} and as a metric.
      */
+    @Override
+    public void writeBody(Exchange exchange, TransactionConfig cfg, Object body, int logicalStatus,
+                          String traceId, RouteAuditRecord audit) {
+        writeWire(exchange, body, logicalStatus, cfg, traceId, audit);
+    }
+
     private void writeResponse(Exchange exchange, Map<String, Object> envelope,
                                int logicalStatus, TransactionConfig cfg, String traceId,
                                RouteAuditRecord audit) {
-        int wireStatus = props.isAlways200(cfg.routeId()) ? 200 : logicalStatus;
         if(audit!=null)
         envelope.put("uuid", audit.getAuditId());
-        String json = envelopes.toJson(envelope);
+        writeWire(exchange, envelope, logicalStatus, cfg, traceId, audit);
+    }
+
+    /**
+     * Writes the body.
+     * <p>
+     * The wire status is 200 for every outcome by default (see {@code engine.http.propagate-status}),
+     * so the true status is always published as {@value EngineHeaders#ENGINE_STATUS_HEADER} and as a metric.
+     * A route's {@code responseHttpStatus} overrides the wire status for all its responses.
+     */
+    private void writeWire(Exchange exchange, Object body, int logicalStatus, TransactionConfig cfg,
+                           String traceId, RouteAuditRecord audit) {
+        int wireStatus = cfg.responseHttpStatus() != null
+                ? cfg.responseHttpStatus()
+                : props.isAlways200(cfg.routeId()) ? 200 : logicalStatus;
+        String json = body instanceof Map<?, ?> map && !cfg.isRawResponse()
+                ? envelopes.toJson(castMap(map))
+                : toJsonSafely(body);
         if (cfg.encryptionProfile() != null) {
-            String plaintextJson = toJsonSafely(envelope);
+            String plaintextJson = toJsonSafely(body);
             PayloadCipher cipher = cipherRegistry.resolve(cfg.encryptionProfile());
             EncryptedEnvelope encrypted = cipher.encrypt(plaintextJson);
             exchange.getIn().setBody(toJsonSafely(encrypted));
-            log.info("Response envelope before serialization = {}", envelope);
+            log.info("Response body before serialization = {}", body);
         } else {
-            exchange.getIn().setBody(toJsonSafely(envelope));
-            log.info("Response envelope before serialization = {}", envelope);
+            exchange.getIn().setBody(toJsonSafely(body));
+            log.info("Response body before serialization = {}", body);
         }
         exchange.getIn().setHeader(Exchange.CONTENT_TYPE, "application/json");
         exchange.getIn().setHeader("Accept", "application/json");
@@ -194,6 +216,11 @@ public class JsonCodec implements InboundCodec {
             audit.setLogicalStatus(logicalStatus);
             audit.setWireStatus(wireStatus);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Map<?, ?> map) {
+        return (Map<String, Object>) map;
     }
 
     // ============================================================
