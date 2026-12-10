@@ -1,5 +1,21 @@
 # RouteForge release notes
 
+## Unreleased: CORS is off by default
+
+Security review finding: `CorsConfig` allowed any origin, header and method on four callback paths. CORS is now
+**off unless configured**, with exact origins only:
+
+```properties
+routeforge.cors.enabled=true
+routeforge.cors.paths=/rsa/payments/callback
+routeforge.cors.allowed-origins=https://partner-portal.example.com
+routeforge.cors.allowed-methods=POST          # default POST
+routeforge.cors.allowed-headers=Content-Type  # default Content-Type
+```
+
+A wildcard origin stops start-up; credentials are never allowed cross-origin. Server-to-server callbacks and
+browser redirects/form posts to a callback URL need no CORS, so most deployments set nothing.
+
 ## Unreleased: response controls, finally steps, retries and JOLT functions
 
 These additions let a partner API keep its own response format end to end, which is what the MIBL generateQuote route needs to replace the MiblWebService endpoint. **Every new key is optional. A route that does not use them behaves exactly as before**: same envelope, same status codes, same error body.
