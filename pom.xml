@@ -35,6 +35,7 @@
     <properties>
         <java.version>25</java.version>
         <camel.version>4.22.0</camel.version>
+        <spring-vault.version>4.1.0</spring-vault.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -142,11 +143,13 @@
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
         </dependency>
+        <!-- HashiCorp Vault client. Replaces com.bettercloud:vault-java-driver 5.1.0, which has had no
+             release since 2019 and is flagged by dependency scans. Spring Vault 4.x is the Spring Framework 7
+             line; it handles AppRole login, token renewal and re-login. -->
         <dependency>
-            <groupId>com.bettercloud</groupId>
-            <artifactId>vault-java-driver</artifactId>
-            <version>5.1.0</version>
-            <optional>true</optional>
+            <groupId>org.springframework.vault</groupId>
+            <artifactId>spring-vault-core</artifactId>
+            <version>${spring-vault.version}</version>
         </dependency>
     </dependencies>
     <build>
