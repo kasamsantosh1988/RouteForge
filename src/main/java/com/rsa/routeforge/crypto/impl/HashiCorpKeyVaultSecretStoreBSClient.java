@@ -1,91 +1,174 @@
 package com.rsa.routeforge.crypto.impl;
 
-import com.bettercloud.vault.Vault;
-import com.bettercloud.vault.VaultConfig;
-import com.bettercloud.vault.VaultException;
-import com.bettercloud.vault.response.AuthResponse;
-import com.bettercloud.vault.response.LogicalResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rsa.routeforge.crypto.SecretStoreClient;
 import com.rsa.routeforge.error.KeyNotFoundException;
 import com.rsa.routeforge.error.SecretStoreException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.ClientHttpRequestFactory;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
+import org.springframework.vault.authentication.AppRoleAuthentication;
+import org.springframework.vault.authentication.AppRoleAuthenticationOptions;
+import org.springframework.vault.authentication.AppRoleAuthenticationOptions.RoleId;
+import org.springframework.vault.authentication.AppRoleAuthenticationOptions.SecretId;
+import org.springframework.vault.authentication.LifecycleAwareSessionManager;
+import org.springframework.vault.client.ClientHttpRequestFactoryFactory;
+import org.springframework.vault.client.VaultClients;
+import org.springframework.vault.client.VaultEndpoint;
+import org.springframework.vault.core.VaultKeyValueOperations;
+import org.springframework.vault.core.VaultKeyValueOperationsSupport.KeyValueBackend;
+import org.springframework.vault.core.VaultTemplate;
+import org.springframework.vault.support.ClientOptions;
+import org.springframework.vault.support.SslConfiguration;
+import org.springframework.vault.support.VaultResponse;
+import org.springframework.web.client.RestOperations;
 
+import java.net.URI;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.function.Supplier;
 
+/**
+ * {@link SecretStoreClient} on HashiCorp Vault, using Spring Vault.
+ * <p>
+ * All keys live as fields of one KV secret ({@code hashicorp.vault.bs.path}, e.g. {@code tstrskv/bimasugam_enc_keys_uat}).
+ * The first path segment is the KV mount unless {@code hashicorp.vault.kv-mount} is set. KV version 2 is assumed,
+ * as with the previous driver's default; set {@code hashicorp.vault.kv-version=1} for a version 1 mount.
+ * <p>
+ * Login is AppRole. {@link LifecycleAwareSessionManager} renews the token before it expires and logs in again when it
+ * cannot be renewed. A call rejected with 403 (token revoked outside the application) logs in again and retries once.
+ * <p>
+ * Use an {@code https://} Vault URI: the AppRole secret-id and the token are sent on every login and call.
+ */
 @Slf4j
 @Component
-public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
+public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient, DisposableBean {
 
     private static final String ACTIVE_RSKEY_POINTER = "RSTOBS-active-key-id";
     private static final String ACTIVE_BSKEY_POINTER = "BSTORS-active-key-id";
 
-    private final String vaultUri;
-    private final String roleId;
-    private final String secretId;
-    private final String path;
+    private final String mount;
+    private final String secretPath;
+    private final KeyValueBackend backend;
+    private final VaultEndpoint endpoint;
+    private final ClientHttpRequestFactory requestFactory;
+    private final RestOperations restOperations;
+    private final AppRoleAuthenticationOptions appRole;
+    private final ThreadPoolTaskScheduler scheduler;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // NOT final anymore — needs to be replaceable when the token expires and we re-authenticate
-    private volatile Vault authenticatedVault;
+    // Replaced when a revoked token forces a fresh login.
+    private volatile LifecycleAwareSessionManager sessionManager;
+    private volatile VaultKeyValueOperations kv;
 
     public HashiCorpKeyVaultSecretStoreBSClient(
             @Value("${hashicorp.vault.uri}") String vaultUri,
             @Value("${hashicorp.vault.roleid}") String roleId,
             @Value("${hashicorp.vault.secretid}") String secretId,
-            @Value("${hashicorp.vault.bs.path}") String path) {
-        this.vaultUri = vaultUri;
-        this.roleId = roleId;
-        this.secretId = secretId;
-        this.path = path;
-        synchronized(this) {
-            this.authenticatedVault = authenticate();
+            @Value("${hashicorp.vault.bs.path}") String path,
+            @Value("${hashicorp.vault.kv-mount:}") String kvMount,
+            @Value("${hashicorp.vault.kv-version:2}") int kvVersion) {
+
+        String trimmed = path.replaceAll("^/+|/+$", "");
+        if (kvMount == null || kvMount.isBlank()) {
+            int slash = trimmed.indexOf('/');
+            if (slash < 0) {
+                throw new SecretStoreException("hashicorp.vault.bs.path must be '<mount>/<secret>', got '" + path + "'", null);
+            }
+            this.mount = trimmed.substring(0, slash);
+            this.secretPath = trimmed.substring(slash + 1);
+        } else {
+            this.mount = kvMount.replaceAll("^/+|/+$", "");
+            this.secretPath = trimmed.startsWith(this.mount + "/") ? trimmed.substring(this.mount.length() + 1) : trimmed;
         }
+        this.backend = kvVersion == 1 ? KeyValueBackend.KV_1 : KeyValueBackend.KV_2;
+
+        if (vaultUri.startsWith("http://")) {
+            log.warn("Vault URI is plain HTTP: the AppRole secret-id and Vault token travel unencrypted. Use https://");
+        }
+        this.endpoint = VaultEndpoint.from(URI.create(vaultUri));
+        this.requestFactory = ClientHttpRequestFactoryFactory.create(new ClientOptions(), SslConfiguration.unconfigured());
+        this.restOperations = VaultClients.createRestTemplate(endpoint, requestFactory);
+        this.appRole = AppRoleAuthenticationOptions.builder()
+                .roleId(RoleId.provided(roleId))
+                .secretId(SecretId.provided(secretId))
+                .build();
+
+        this.scheduler = new ThreadPoolTaskScheduler();
+        this.scheduler.setPoolSize(1);
+        this.scheduler.setThreadNamePrefix("vault-session-");
+        this.scheduler.setDaemon(true);
+        this.scheduler.initialize();
+
+        // Log in now, so a wrong role-id, secret-id or URI stops start-up instead of the first request.
+        connect();
     }
 
     // ------------------------------------------------------------------
-    // Authentication — extracted so it can be re-run on token expiry
+    // Session
     // ------------------------------------------------------------------
 
-    private Vault authenticate() {
+    private synchronized void connect() {
         try {
-            VaultConfig config = new VaultConfig().address(vaultUri).build();
-            Vault vault = new Vault(config);
-
-            AuthResponse auth = vault.auth().loginByAppRole(roleId, secretId);
-            String token = auth.getAuthClientToken();
-
-            VaultConfig authConfig = new VaultConfig().address(vaultUri).token(token).build();
-            return new Vault(authConfig);
-        } catch (VaultException e) {
+            LifecycleAwareSessionManager previous = this.sessionManager;
+            LifecycleAwareSessionManager manager = new LifecycleAwareSessionManager(
+                    new AppRoleAuthentication(appRole, restOperations), scheduler, restOperations);
+            manager.getSessionToken();
+            VaultTemplate template = new VaultTemplate(endpoint, requestFactory, manager);
+            this.kv = template.opsForKeyValue(mount, backend);
+            this.sessionManager = manager;
+            if (previous != null) {
+                try {
+                    previous.destroy();
+                } catch (Exception e) {
+                    log.debug("Closing the previous Vault session failed: {}", e.getMessage());
+                }
+            }
+            log.info("Vault session established (mount={}, kv={})", mount, backend);
+        } catch (RuntimeException e) {
             throw new SecretStoreException("Failed to authenticate with Vault: " + e.getMessage(), e);
         }
     }
 
-    // Wraps every Vault call: retries ONCE after re-authenticating if the token looks expired/rejected.
-    // Vault returns HTTP 403 for both "bad token" and "expired token" — re-auth-and-retry covers both.
+    // Retries ONCE after logging in again when Vault rejects the token (403: revoked or expired outside our renewal).
     private <T> T withVault(Supplier<T> vaultCall) {
         try {
             return vaultCall.get();
         } catch (RuntimeException e) {
             if (isAuthFailure(e)) {
-                log.warn("Vault call failed with an auth-related error, re-authenticating and retrying once: {}", e.getMessage());
-                this.authenticatedVault = authenticate();
-                return vaultCall.get(); // let a second failure propagate genuinely
+                log.warn("Vault rejected the token, logging in again and retrying once: {}", e.getMessage());
+                connect();
+                return vaultCall.get();
             }
             throw e;
         }
     }
 
     private boolean isAuthFailure(RuntimeException e) {
-        Throwable cause = e.getCause() != null ? e.getCause() : e;
-        String message = String.valueOf(cause.getMessage());
-        return (message.contains("403") || message.contains("permission denied")
-                ||  message.contains("invalid token") || message.contains("expired token"));
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String message = String.valueOf(t.getMessage());
+            if (message.contains("403") || message.contains("permission denied")
+                    || message.contains("invalid token") || message.contains("expired token")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void destroy() {
+        LifecycleAwareSessionManager manager = this.sessionManager;
+        if (manager != null) {
+            try {
+                manager.destroy();
+            } catch (Exception e) {
+                log.debug("Revoking the Vault token on shutdown failed: {}", e.getMessage());
+            }
+        }
+        scheduler.shutdown();
     }
 
     // ------------------------------------------------------------------
@@ -110,7 +193,6 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
         }
     }
 
-
     @Override
     public String fetchSecretValue(String keyId) {
         try {
@@ -123,24 +205,21 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
         } catch (KeyNotFoundException knf) {
             throw knf; // genuine "key doesn't exist" — keep as-is, 400
         } catch (Exception e) {
-            // anything else (Vault unreachable, malformed data, etc.) is a SERVICE problem, not a client one
             throw new SecretStoreException("Failed to fetch secret for key_id '" + keyId + "': " + e.getMessage(), e);
         }
     }
+
     private KeyEntry parseKeyEntry(Object rawValue) {
         try {
             if (rawValue instanceof String json) {
                 return objectMapper.readValue(json, KeyEntry.class);
             }
-
             return objectMapper.convertValue(rawValue, KeyEntry.class);
         } catch (Exception e) {
-            throw new SecretStoreException(
-                    "Failed to parse key entry",
-                    e
-            );
+            throw new SecretStoreException("Failed to parse key entry", e);
         }
     }
+
     @Override
     public String getActiveKeyId() {
         return getActiveKeyId(ACTIVE_RSKEY_POINTER);
@@ -169,7 +248,6 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
         }
     }
 
-
     // ------------------------------------------------------------------
     // Writes
     // ------------------------------------------------------------------
@@ -180,7 +258,7 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
             Map<String, Object> allFields = readAllFields();
 
             KeyEntry entry = new KeyEntry();
-            entry.secret = Base64.getEncoder().encodeToString(secretValue); // FIXED — was byte[], now a proper String
+            entry.secret = Base64.getEncoder().encodeToString(secretValue);
             entry.status = "active";
             entry.deprecatedOn = null;
 
@@ -213,7 +291,7 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
             if (rawValue == null) {
                 throw new KeyNotFoundException(keyId);
             }
-            KeyEntry entry = objectMapper.convertValue(rawValue, KeyEntry.class);
+            KeyEntry entry = parseKeyEntry(rawValue);
             entry.status = "deprecated";
             entry.deprecatedOn = deprecatedOn.toString();
 
@@ -235,10 +313,10 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
             List<String> result = new ArrayList<>();
 
             for (Map.Entry<String, Object> field : allFields.entrySet()) {
-                if (field.getKey().equals(ACTIVE_RSKEY_POINTER)) continue;
+                if (field.getKey().equals(ACTIVE_RSKEY_POINTER) || field.getKey().equals(ACTIVE_BSKEY_POINTER)) continue;
 
                 try {
-                    KeyEntry entry = objectMapper.convertValue(field.getValue(), KeyEntry.class);
+                    KeyEntry entry = parseKeyEntry(field.getValue());
                     if (!"deprecated".equals(entry.status) || entry.deprecatedOn == null) continue;
 
                     OffsetDateTime deprecatedOn = OffsetDateTime.parse(entry.deprecatedOn);
@@ -249,7 +327,7 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
                     log.warn("Skipping malformed key entry '{}' during deprecation scan: {}", field.getKey(), parseError.getMessage());
                 }
             }
-            return result; // NEVER null — fixes the scheduler NPE risk directly
+            return result;
         } catch (Exception e) {
             throw new SecretStoreException("Failed to list deprecated keys: " + e.getMessage(), e);
         }
@@ -272,19 +350,19 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
     }
 
     // ------------------------------------------------------------------
-    // Vault read/write helpers — every field lives under one KV path
+    // Vault read/write helpers — every field lives under one KV secret
     // ------------------------------------------------------------------
 
     private Map<String, Object> readAllFields() {
         return withVault(() -> {
             try {
-                LogicalResponse response = authenticatedVault.logical().read(path);
+                VaultResponse response = kv.get(secretPath);
                 if (response == null || response.getData() == null) {
                     return new LinkedHashMap<>();
                 }
                 return new LinkedHashMap<>(response.getData());
-            } catch (VaultException e) {
-                throw new SecretStoreException("Failed to read from Vault path '" + path + "': " + e.getMessage(), e);
+            } catch (RuntimeException e) {
+                throw new SecretStoreException("Failed to read from Vault path '" + mount + "/" + secretPath + "': " + e.getMessage(), e);
             }
         });
     }
@@ -292,14 +370,10 @@ public class HashiCorpKeyVaultSecretStoreBSClient implements SecretStoreClient {
     private void writeAllFields(Map<String, Object> allFields) {
         withVault(() -> {
             try {
-                LogicalResponse writeResponse = authenticatedVault.logical().write(path, allFields);
-                int statusCode = writeResponse.getRestResponse().getStatus();
-                if (statusCode < 200 || statusCode >= 300) {
-                    throw new SecretStoreException("Vault write to '" + path + "' returned HTTP " + statusCode, null);
-                }
+                kv.put(secretPath, allFields);
                 return null;
-            } catch (VaultException e) {
-                throw new SecretStoreException("Failed to write to Vault path '" + path + "': " + e.getMessage(), e);
+            } catch (RuntimeException e) {
+                throw new SecretStoreException("Failed to write to Vault path '" + mount + "/" + secretPath + "': " + e.getMessage(), e);
             }
         });
     }
