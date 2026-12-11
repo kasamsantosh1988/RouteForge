@@ -1,20 +1,11 @@
 # RouteForge release notes
 
-## Unreleased: CORS is off by default
+## Unreleased: CORS removed from RouteForge
 
-Security review finding: `CorsConfig` allowed any origin, header and method on four callback paths. CORS is now
-**off unless configured**, with exact origins only:
-
-```properties
-routeforge.cors.enabled=true
-routeforge.cors.paths=/rsa/payments/callback
-routeforge.cors.allowed-origins=https://partner-portal.example.com
-routeforge.cors.allowed-methods=POST          # default POST
-routeforge.cors.allowed-headers=Content-Type  # default Content-Type
-```
-
-A wildcard origin stops start-up; credentials are never allowed cross-origin. Server-to-server callbacks and
-browser redirects/form posts to a callback URL need no CORS, so most deployments set nothing.
+Security review finding: `CorsConfig` allowed any origin, header and method on four callback paths
+(`/rsa/payments/callback`, `/rsa/kyc/callback/datafetch`, `/bimasugam/callback`,
+`/TestBimaSugamPaymentcallback.html`). The class is removed: RouteForge registers no CORS rules at all.
+A host application that needs cross-origin browser access configures it itself (PIE has its own `CorsConfig`).
 
 ## Unreleased: response controls, finally steps, retries and JOLT functions
 
