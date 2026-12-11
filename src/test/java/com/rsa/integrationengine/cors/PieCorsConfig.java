@@ -41,7 +41,7 @@ public class PieCorsConfig {
 
     private static final Logger log = LoggerFactory.getLogger(PieCorsConfig.class);
 
-    Properties(prefix = "cors")
+    @ConfigurationProperties(prefix = "cors")
     public record CorsProperties(List<String> paths, List<String> allowedOrigins, List<String> allowedMethods,
                                  List<String> allowedHeaders, Long maxAgeSeconds) {
     }
