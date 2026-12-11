@@ -238,6 +238,9 @@ public class RouteConfigValidator {
                     errors.add(where + " " + at + ": empty placeholder '{{}}' in uri");
                 }
             }
+            if (step.uri().contains("${ctx.}")) {
+                errors.add(where + " " + at + ": empty placeholder '${ctx.}' in uri");
+            }
             // Placeholders are not legal URI characters, so substitute before parsing.
             /*String probe = PLACEHOLDER.matcher(step.uri()).replaceAll("placeholder");
             try {

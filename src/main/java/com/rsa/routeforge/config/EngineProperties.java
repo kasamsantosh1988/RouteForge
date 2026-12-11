@@ -115,7 +115,14 @@ public class EngineProperties {
         /** Require call responses to parse as JSON rather than storing raw text in the context. */
         private boolean expectJson = true;
         private int maxLogBodyChars = 500;
+        /**
+         * Hosts a call step may reach when its uri takes the URL from the request context ({@code ${ctx.path}}).
+         * Exact host names, case-insensitive. Empty = such steps are refused.
+         */
+        private List<String> dynamicUriAllowedHosts = new ArrayList<>();
 
+        public List<String> getDynamicUriAllowedHosts() { return dynamicUriAllowedHosts; }
+        public void setDynamicUriAllowedHosts(List<String> v) { this.dynamicUriAllowedHosts = v; }
         public boolean isExpectJson() { return expectJson; }
         public void setExpectJson(boolean v) { this.expectJson = v; }
         public int getMaxLogBodyChars() { return maxLogBodyChars; }

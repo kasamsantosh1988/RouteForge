@@ -41,6 +41,7 @@ import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -55,6 +56,8 @@ public class OrchestrationEngine {
 
     private static final Logger log = LoggerFactory.getLogger(OrchestrationEngine.class);
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{\\{([^}]+)\\}\\}");
+    /** {@code ${ctx.path}}: a URL (or part of one) taken from the context as is, not encoded. */
+    private static final Pattern CTX_URI_PATTERN = Pattern.compile("\\$\\{ctx\\.([^}]+)}");
 
     private static final String CORRELATION_HEADER = com.rsa.routeforge.inbound.EngineHeaders.CORRELATION_HEADER;
 
@@ -995,6 +998,27 @@ public class OrchestrationEngine {
             throw new OrchestrationException(ErrorCode.CONFIG_ERROR,
                     "call step '" + step.id() + "' has no uri");
         }
+        boolean dynamic = false;
+        Matcher c = CTX_URI_PATTERN.matcher(uriTemplate);
+        StringBuilder withCtx = new StringBuilder();
+        while (c.find()) {
+            dynamic = true;
+            String path = c.group(1).trim();
+            Object value = resolvePath(ctx, path);
+            if (value == null || value.toString().isBlank()) {
+                throw new OrchestrationException(ErrorCode.URI_PLACEHOLDER_UNRESOLVED,
+                        "step '" + step.id() + "': placeholder '${ctx." + path + "}' did not resolve");
+            }
+            String text = value.toString().trim();
+            if (text.chars().anyMatch(ch -> ch <= ' ')) {
+                throw new OrchestrationException(ErrorCode.DYNAMIC_URI_NOT_ALLOWED,
+                        "step '" + step.id() + "': '${ctx." + path + "}' contains whitespace or control characters");
+            }
+            c.appendReplacement(withCtx, Matcher.quoteReplacement(text));
+        }
+        c.appendTail(withCtx);
+        uriTemplate = withCtx.toString();
+
         Matcher m = PLACEHOLDER_PATTERN.matcher(uriTemplate);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
@@ -1008,7 +1032,43 @@ public class OrchestrationEngine {
             m.appendReplacement(sb, Matcher.quoteReplacement(encoded));
         }
         m.appendTail(sb);
-        return sb.toString();
+        String resolved = sb.toString();
+        if (dynamic) {
+            checkDynamicUri(step, resolved);
+        }
+        return resolved;
+    }
+
+    /**
+     * A URL taken from the context may come from partner data: it must be http(s) and point at a host listed in
+     * {@code engine.downstream.dynamic-uri-allowed-hosts}, so a request cannot make the engine call an arbitrary or
+     * internal address (SSRF).
+     */
+    private void checkDynamicUri(OrchestrationStep step, String uri) {
+        URI parsed;
+        try {
+            parsed = URI.create(uri);
+        } catch (IllegalArgumentException e) {
+            throw new OrchestrationException(ErrorCode.DYNAMIC_URI_NOT_ALLOWED,
+                    "step '" + step.id() + "': uri from context is not a valid URL");
+        }
+        String scheme = parsed.getScheme() == null ? "" : parsed.getScheme().toLowerCase(Locale.ROOT);
+        String host = parsed.getHost() == null ? "" : parsed.getHost().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("https") && !scheme.equals("http")) {
+            throw new OrchestrationException(ErrorCode.DYNAMIC_URI_NOT_ALLOWED,
+                    "step '" + step.id() + "': uri from context must be http or https");
+        }
+        if (parsed.getUserInfo() != null) {
+            throw new OrchestrationException(ErrorCode.DYNAMIC_URI_NOT_ALLOWED,
+                    "step '" + step.id() + "': uri from context must not contain user info");
+        }
+        boolean allowed = props.getDownstream().getDynamicUriAllowedHosts().stream()
+                .anyMatch(h -> h != null && h.trim().equalsIgnoreCase(host));
+        if (!allowed) {
+            throw new OrchestrationException(ErrorCode.DYNAMIC_URI_NOT_ALLOWED,
+                    "step '" + step.id() + "': host '" + host
+                            + "' is not in engine.downstream.dynamic-uri-allowed-hosts");
+        }
     }
 
     private Object resolvePath(Map<String, Object> ctx, String path) {
