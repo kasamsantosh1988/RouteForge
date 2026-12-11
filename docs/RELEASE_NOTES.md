@@ -1,5 +1,12 @@
 # RouteForge release notes
 
+## Unreleased: CORS removed from RouteForge
+
+Security review finding: `CorsConfig` allowed any origin, header and method on four callback paths
+(`/rsa/payments/callback`, `/rsa/kyc/callback/datafetch`, `/bimasugam/callback`,
+`/TestBimaSugamPaymentcallback.html`). The class is removed: RouteForge registers no CORS rules at all.
+A host application that needs cross-origin browser access configures it itself (PIE has its own `CorsConfig`).
+
 ## Unreleased: response controls, finally steps, retries and JOLT functions
 
 These additions let a partner API keep its own response format end to end, which is what the MIBL generateQuote route needs to replace the MiblWebService endpoint. **Every new key is optional. A route that does not use them behaves exactly as before**: same envelope, same status codes, same error body.
