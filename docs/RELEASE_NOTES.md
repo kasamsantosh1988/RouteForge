@@ -1,5 +1,21 @@
 # RouteForge release notes
 
+## Unreleased: call step URL taken from the context
+
+A call step `uri` can now contain `${ctx.<path>}`, for example a `return_url` that an earlier step put in the context:
+
+```yaml
+- id: callReturnUrl
+  type: call
+  method: POST
+  uri: ${ctx.kyc.return_url}
+```
+
+- The value is read when the step runs and inserted as is, so it can be a whole URL or a base URL (`${ctx.partner.base_url}/status?id={{input.id}}`). `{{path}}` still URL-encodes a query value, and `${property}` placeholders are still filled from properties at start-up.
+- The `ctx.` prefix is required. Start-up resolution leaves `${ctx.*}` alone; a plain `${return_url}` would be looked up as a property.
+- The URL may come from partner data, so it is checked before the call: it must be http or https, have no user info, and its host must be listed in `engine.downstream.dynamic-uri-allowed-hosts` (comma-separated exact host names). The list is empty by default, so **such steps are refused until the hosts are configured**.
+- A missing or blank value fails with `URI_PLACEHOLDER_UNRESOLVED`; a refused URL fails with the new `DYNAMIC_URI_NOT_ALLOWED` (500, generic message to the client, details in the log).
+
 ## Unreleased: response controls, finally steps, retries and JOLT functions
 
 These additions let a partner API keep its own response format end to end, which is what the MIBL generateQuote route needs to replace the MiblWebService endpoint. **Every new key is optional. A route that does not use them behaves exactly as before**: same envelope, same status codes, same error body.
