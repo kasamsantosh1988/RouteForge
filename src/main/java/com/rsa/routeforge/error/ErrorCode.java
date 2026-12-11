@@ -42,6 +42,7 @@ public enum ErrorCode {
     INVALID_BEAN_TYPE(500, "An unexpected error occurred."),
     INVALID_CONDITION(500, "An unexpected error occurred."),
     URI_PLACEHOLDER_UNRESOLVED(500, "An unexpected error occurred."),
+    DYNAMIC_URI_NOT_ALLOWED(500, "An unexpected error occurred."),
     TRANSFORM_FAILED(500, "An unexpected error occurred."),
     VALIDATOR_FAILED(500, "An unexpected error occurred."),
     PARALLEL_STEP_FAILED(500, "An unexpected error occurred."),
