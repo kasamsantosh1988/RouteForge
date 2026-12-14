@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.regex.Pattern;
 
 /**
  * Writes audit payload bodies to disk instead of the database, organized by date so the
@@ -20,10 +21,17 @@ import java.time.LocalDate;
 @Component
 public class AuditPayloadFileStore {
 
+    /**
+     * Every part of the path (partner code, category, id, suffix) must be one plain name: letters,
+     * digits, '.', '_' or '-', not starting with '.', so it can never be "..", hold a separator or
+     * leave the audit folder (VAPT 151573).
+     */
+    private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$");
+
     private final  Path baseDir;
 
     public AuditPayloadFileStore(@Value("${engine.audit.payload-dir}") String payloadDir) {
-        this.baseDir = Path.of(payloadDir);
+        this.baseDir = Path.of(payloadDir).toAbsolutePath().normalize();
     }
 
     /**
@@ -34,7 +42,10 @@ public class AuditPayloadFileStore {
         if (content == null) {
             return null;
         }
-        LocalDate today = LocalDate.now();
+        requireSafe("partner code", partnerCode, true);
+        requireSafe("category", category, false);
+        requireSafe("id", id, false);
+        requireSafe("suffix", suffix, false);
         Path  patnerBaseDir;
         if(StringUtils.isNotBlank(partnerCode))
             patnerBaseDir= baseDir.resolve(partnerCode);
@@ -46,8 +57,22 @@ public class AuditPayloadFileStore {
                 .resolve(category);
         Files.createDirectories(dir);
 
-        Path file = dir.resolve(id + "-" + suffix + ".json");
+        Path file = dir.resolve(id + "-" + suffix + ".json").normalize();
+        // Second line of defence: whatever the parts were, the file must be inside the audit folder.
+        if (!file.startsWith(baseDir)) {
+            throw new IOException("Audit payload path escapes the audit folder; not written");
+        }
         Files.writeString(file, content, StandardCharsets.UTF_8);
         return file.toString();
+    }
+
+    private static void requireSafe(String what, String value, boolean optional) throws IOException {
+        if (optional && StringUtils.isBlank(value)) {
+            return;
+        }
+        if (value == null || !SAFE_NAME.matcher(value).matches()) {
+            // The value is not logged or echoed: it may be attacker-controlled.
+            throw new IOException("Audit payload " + what + " is not a safe file name; not written");
+        }
     }
 }

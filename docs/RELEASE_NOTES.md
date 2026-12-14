@@ -1,5 +1,11 @@
 # RouteForge release notes
 
+## Unreleased: audit payload files cannot be written outside the audit folder (VAPT 151573)
+
+- Route audit payload files are now named with a server-generated UUID (`<uuid>-request.json` / `<uuid>-response.json`) instead of the audit id, which can be the `uuid` the caller sends. The caller's uuid is still stored in `ROUTE_AUDIT.AUDIT_ID`, and the file paths are still stored on the row, so finding a request's files works as before (look up the row, follow the path).
+- `AuditPayloadFileStore` refuses any partner code, category, id or suffix that is not a plain file name, and checks that the final path is inside `engine.audit.payload-dir` before writing. A refused write is logged and leaves the payload column empty; the request is not affected.
+- Step-call payload files were already named with a server-generated id; they get the same checks.
+
 ## Unreleased: token requests are audited
 
 When a call or businessLogic step with `auth` actually requests a token, a step-call audit row is written with step id `<stepId>:auth` (for example `callPartner:auth`): token URI, method, request body, response body, HTTP status, outcome (`SUCCESS`/`FAILURE`) and duration.
