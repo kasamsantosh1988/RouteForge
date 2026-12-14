@@ -1,5 +1,14 @@
 # RouteForge release notes
 
+## Unreleased: token requests are audited
+
+When a call or businessLogic step with `auth` actually requests a token, a step-call audit row is written with step id `<stepId>:auth` (for example `callPartner:auth`): token URI, method, request body, response body, HTTP status, outcome (`SUCCESS`/`FAILURE`) and duration.
+
+- A failed token request gets a `FAILURE` row with the status and response the token endpoint returned. For a call step, the call's own row is also `FAILURE` (no status, since the call was never sent).
+- Secret parameters and token fields are replaced with `****`, and any secret the token endpoint echoes back is removed.
+- A cached token sends no request and writes no row.
+- A failed token request is now logged with its reason; the cause used to be dropped.
+
 ## Unreleased: ignoreError on steps
 
 **`ignoreError: true` on a step.** If the step fails, the route does not stop with an error. The failure is stored in ctx under the step's `responseVariable` (or its `id`) and the next step runs:

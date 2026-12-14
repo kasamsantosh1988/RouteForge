@@ -501,8 +501,8 @@ public class OrchestrationEngine {
         try {
             // Inside the try, so a failed token fetch is covered by ignoreError and the audit row.
             if (step.auth() != null) {
-                log.info("calling Auth Call {} ", step.auth());
-                applyAuthHeader(step.auth(), headers);
+                log.info("calling Auth Call {} ", step.auth().name());
+                applyAuthHeader(step, step.auth(), headers, ctx);
             }
             Exchange result = doRequest(step, resolvedUri, requestJson, headers, trace);
 
@@ -514,7 +514,7 @@ public class OrchestrationEngine {
             if (status != null && status == 401 && step.auth() != null) {
                 log.warn("Call [{}] got 401 with cached token, invalidating and retrying once", step.id());
                 authTokenProvider.invalidate(step.auth());
-                applyAuthHeader(step.auth(), headers);
+                applyAuthHeader(step, step.auth(), headers, ctx);
                 result = doRequest(step, resolvedUri, requestJson, headers, trace);
                 status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
                 location = result.getMessage().getHeader("Location", String.class);
@@ -702,14 +702,26 @@ public class OrchestrationEngine {
 
     // NEW — small helper so the header-name/prefix defaulting isn't duplicated between the initial
 // call and the 401 retry
-    private void applyAuthHeader(AuthConfig auth, Map<String, Object> headers) {
+    private void applyAuthHeader(OrchestrationStep step, AuthConfig auth, Map<String, Object> headers,
+                                 Map<String, Object> ctx) {
         try {
             String headerName = auth.headerName() != null ? auth.headerName() : "Authorization";
             String headerPrefix = auth.headerPrefix() != null ? auth.headerPrefix() : "Bearer ";
-            headers.put(headerName, headerPrefix + authTokenProvider.getToken(auth));
+            headers.put(headerName, headerPrefix + fetchToken(step, auth, ctx));
         } catch (Exception e) {
+            // The cause used to be dropped here, leaving nothing in the log to say why.
+            log.error("Auth token for step '{}' ({}) failed: {}", step.id(), auth.name(),
+                    e instanceof OrchestrationException oe ? oe.internalDetail() : e.toString());
             throw new OrchestrationException("AUTH_FAILURE", "DownStream Api Authentication Failed", 401);
         }
+    }
+
+    /** Gets the token, writing a step-call audit row "<stepId>:auth" whenever a token request is sent. */
+    private String fetchToken(OrchestrationStep step, AuthConfig auth, Map<String, Object> ctx) {
+        return authTokenProvider.getToken(auth, fetch -> writeStepCallAudit(step.id() + ":auth", ctx,
+                fetch.uri(), fetch.method(), fetch.requestBody(), fetch.responseBody(), fetch.httpStatus(),
+                fetch.success() ? StepCallAuditRecord.OUTCOME_SUCCESS : StepCallAuditRecord.OUTCOME_FAILURE,
+                fetch.durationMs()));
     }
 
 
@@ -738,23 +750,30 @@ public class OrchestrationEngine {
     private void recordStepCallAudit(OrchestrationStep step, Map<String, Object> ctx, String uri,
                                      String method, String requestBody, String responseBody,
                                      Integer status, String outcome, long callStart) {
+        writeStepCallAudit(step.id(), ctx, uri, method, requestBody, responseBody, status, outcome,
+                System.currentTimeMillis() - callStart);
+    }
+
+    private void writeStepCallAudit(String stepId, Map<String, Object> ctx, String uri, String method,
+                                    String requestBody, String responseBody, Integer status,
+                                    String outcome, long durationMs) {
         try {
             StepCallAuditRecord entry = new StepCallAuditRecord();
             entry.setAuditId(String.valueOf(ctx.get("uuid")));
             entry.setTraceId(MDC.get("traceId"));
             entry.setRouteId(MDC.get("routeId"));
             entry.setPartnerCode(String.valueOf(ctx.get("partnerCode")));
-            entry.setStepId(step.id());
+            entry.setStepId(stepId);
             entry.setUri(uri);
             entry.setHttpMethod(method);
             entry.setHttpStatus(status);
             entry.setRequestBody(requestBody);
             entry.setResponseBody(responseBody);
             entry.setOutcome(outcome);
-            entry.setDurationMs(System.currentTimeMillis() - callStart);
+            entry.setDurationMs(durationMs);
             stepCallAuditWriter.write(entry);
         } catch (Throwable t) {
-            log.warn("Failed to build step-call audit entry for step '{}'", step.id(), t);
+            log.warn("Failed to build step-call audit entry for step '{}'", stepId, t);
         }
     }
     // ============================================================
@@ -766,9 +785,9 @@ public class OrchestrationEngine {
         log.info("BusinessLogic invoking bean '{}'", step.beanRef());
         logic.execute(ctx);   // OrchestrationException thrown here propagates naturally
         if (step.auth() != null) {
-            log.info("calling Auth Call {} ", step.auth());
+            log.info("calling Auth Call {} ", step.auth().name());
             String headerPrefix = step.auth().headerPrefix() != null ? step.auth().headerPrefix() : "Bearer ";
-            ctx.put("bearerToken", headerPrefix + authTokenProvider.getToken(step.auth()));
+            ctx.put("bearerToken", headerPrefix + fetchToken(step, step.auth(), ctx));
         }
         log.info("BusinessLogic completed");
     }
