@@ -13,13 +13,6 @@ public enum ErrorCode {
     VALIDATION_FAILED(400, "One or more request fields are invalid."),
     MALFORMED_REQUEST_BODY(400, "Request body is not valid JSON."),
 
-    // ---- SOAP channel (client-caused) ----------------------------------------
-    SOAP_MALFORMED(400, "The request is not a valid SOAP 1.1 message."),
-    SOAP_VERSION_MISMATCH(400, "Only SOAP 1.1 is supported."),
-    SOAP_REQUEST_TOO_LARGE(400, "The request exceeds the allowed size."),
-    SOAP_UNKNOWN_OPERATION(400, "The requested operation is not supported."),
-    SOAP_UNSUPPORTED_MEDIA_TYPE(400, "Content-Type must be text/xml."),
-
     // ---- Downstream (5xx) ----------------------------------------------------
     DOWNSTREAM_TIMEOUT(504, "An upstream service did not respond in time."),
     DOWNSTREAM_UNAVAILABLE(502, "An upstream service is unavailable."),
@@ -34,6 +27,7 @@ public enum ErrorCode {
     DOWNSTREAM_EMPTY_RESPONSE(502, "An upstream service returned an empty response."),
     DOWNSTREAM_CALL_FAILED(502, "An upstream service call failed."),
     DOWNSTREAM_CIRCUIT_OPEN(503, "Service temporarily unavailable. Please retry shortly."),
+    DYNAMIC_URI_NOT_ALLOWED(500, "An unexpected error occurred."),
 
     // ---- Engine / configuration (5xx) — all report the same opaque message ---
     CONFIG_ERROR(500, "An unexpected error occurred."),
@@ -42,7 +36,6 @@ public enum ErrorCode {
     INVALID_BEAN_TYPE(500, "An unexpected error occurred."),
     INVALID_CONDITION(500, "An unexpected error occurred."),
     URI_PLACEHOLDER_UNRESOLVED(500, "An unexpected error occurred."),
-    DYNAMIC_URI_NOT_ALLOWED(500, "An unexpected error occurred."),
     TRANSFORM_FAILED(500, "An unexpected error occurred."),
     VALIDATOR_FAILED(500, "An unexpected error occurred."),
     PARALLEL_STEP_FAILED(500, "An unexpected error occurred."),
