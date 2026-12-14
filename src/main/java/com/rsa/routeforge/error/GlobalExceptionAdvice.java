@@ -6,10 +6,11 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
 import java.util.UUID;
@@ -57,14 +58,30 @@ public class GlobalExceptionAdvice {
         return existing != null ? existing : UUID.randomUUID().toString();
     }
 
+    /**
+     * A path nothing serves — typically a load balancer or monitor probing "/". It is a 404, not a
+     * 500, and it is not worth an ERROR with a stack trace on every probe.
+     */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<Map<String, Object>> handleNotFound(Exception ex, HttpServletRequest request) {
+        String traceId = traceId();
+        log.debug("No handler for {} {} traceId={}", request.getMethod(), request.getRequestURI(), traceId);
+        OrchestrationException oe = new OrchestrationException("NOT_FOUND", "Resource not found", 404);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .header("X-Correlation-Id", traceId)
+                .body(envelopes.error(oe, traceId, null, ""));
+    }
+
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+    public ResponseEntity<Map<String, Object>> handleMethodNotSupported(
             HttpRequestMethodNotSupportedException ex,
             HttpServletRequest request) {
-
+        // Was a cast of a Map to ErrorResponse, which threw ClassCastException inside the handler.
+        String traceId = traceId();
+        log.warn("Method {} not supported for {} traceId={}", request.getMethod(), request.getRequestURI(), traceId);
+        OrchestrationException oe = new OrchestrationException("METHOD_NOT_ALLOWED", "Method not supported", 405);
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body((ErrorResponse) Map.of(
-                        "status", 405,
-                        "message", "Method not supported"));
+                .header("X-Correlation-Id", traceId)
+                .body(envelopes.error(oe, traceId, null, ""));
     }
 }
