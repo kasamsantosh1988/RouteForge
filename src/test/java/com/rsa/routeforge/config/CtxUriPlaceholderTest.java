@@ -122,10 +122,10 @@ class CtxUriPlaceholderTest {
 
     private Exchange run(String uri, String urlInContext) throws Exception {
         OrchestrationStep call = new OrchestrationStep("callPartner", "call", uri, "POST", null, null, "partner", null,
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
         TransactionConfig cfg = new TransactionConfig("kyc-return", "/test/kyc", null, null,
                 List.of(OrchestrationStep.businessLogic("load", "load"), call), null,
-                null, "POST", null, null, null, null);
+                null, "POST", null, null);
         Exchange ex = new DefaultExchange(camelContext);
         ex.getIn().setBody(mapper.writeValueAsString(Map.of("url", urlInContext, "id", "a&b=c")));
         engine.execute(cfg, ex);

@@ -1,5 +1,25 @@
 # RouteForge release notes
 
+## Unreleased: ignoreError on steps, audit of token requests
+
+**`ignoreError: true` on a step.** If the step fails, the route no longer stops with an error. The failure is stored in ctx under the step's `responseVariable` (or its `id`) and the next step runs:
+
+```json
+{ "success": false, "errorCode": "DOWNSTREAM_ERROR", "errorMessage": "...", "httpStatus": 500, "response": { ...partner body... } }
+```
+
+- `httpStatus` and `response` are there for call steps when the partner answered; `errorMessage` is the client-safe message.
+- The response JOLT (or `responseJoltSpecRules`) builds the final response from it as usual. A condition can test it with `callPartner['success'] == false` (index syntax, so it is simply false when the call succeeded).
+- Works on any step type. A failed token request for a call step with `ignoreError` is stored the same way, with `errorCode` `AUTH_FAILURE`.
+- The step-call audit row still records the call as `FAILURE`; the route audit row is `SUCCESS` because a response was produced.
+
+**Token requests are audited.** When a call or businessLogic step with `auth` actually requests a token (not when the cached token is used), a step-call audit row is written with step id `<stepId>:auth`: token URI, method, request body, response body, status, outcome and duration. Secret parameters and token fields are replaced with `****`, and any secret echoed back in the response is removed.
+
+**Also changed:**
+- A call that fails on its HTTP status now has the partner's status and response body on its step-call audit row (they were empty).
+- A failed token request is now logged with its reason; the cause used to be dropped.
+- The SOAP channel, the response controls, finally steps, retries and JOLT functions described in the sections below were removed from main with the revert of 14 Dec 2026, along with their tests.
+
 ## Unreleased: call step URL taken from the context
 
 A call step `uri` can now contain `${ctx.<path>}`, for example a `return_url` that an earlier step put in the context:
