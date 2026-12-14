@@ -139,8 +139,12 @@ public class RouteAuditWriter {
         }
     }
     private void writePayloadsToFiles(RouteAuditRecord record) {
-        record.setRequestBody(tryStore(record.getPartnerCode(),"route", record.getAuditId(), "request", record.getRequestBody()));
-        record.setResponseBody(tryStore(record.getPartnerCode(),"route", record.getAuditId(), "response", record.getResponseBody()));
+        // The file name uses a server-generated id, never the audit id: the audit id can be the uuid
+        // the caller sent (VAPT 151573). The client uuid stays in ROUTE_AUDIT.AUDIT_ID, and the file
+        // paths written here go to REQUEST_BODY/RESPONSE_BODY, so a row still leads to its files.
+        String fileId = UUID.randomUUID().toString();
+        record.setRequestBody(tryStore(record.getPartnerCode(),"route", fileId, "request", record.getRequestBody()));
+        record.setResponseBody(tryStore(record.getPartnerCode(),"route", fileId, "response", record.getResponseBody()));
     }
     private String tryStore(String partnerCode,String category, String id, String suffix, String content) {
         if (content == null) {
