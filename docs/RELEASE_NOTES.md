@@ -1,5 +1,19 @@
 # RouteForge release notes
 
+## Unreleased: ignoreError on steps
+
+**`ignoreError: true` on a step.** If the step fails, the route does not stop with an error. The failure is stored in ctx under the step's `responseVariable` (or its `id`) and the next step runs:
+
+```json
+{ "success": false, "errorCode": "DOWNSTREAM_ERROR", "errorMessage": "...", "httpStatus": 500, "response": { ...partner body... } }
+```
+
+- `httpStatus` and `response` are there for call steps when the partner answered; `errorMessage` is the client-safe message.
+- The response JOLT (or `responseJoltSpecRules`) builds the final response as usual. A condition can test the failure with `callPartner['success'] == false` (index syntax, so it is simply false when the call succeeded).
+- Works on any step type, including a call whose token fetch fails (`errorCode` `AUTH_FAILURE`).
+- The step-call audit row still records the call as `FAILURE`, now with the partner's status and response body; the route audit row is `SUCCESS` because a response was produced.
+- Without `ignoreError` (or with `false`) nothing changes: a failed step fails the route.
+
 ## Unreleased: call step URL taken from the context
 
 A call step `uri` can now contain `${ctx.<path>}`, for example a `return_url` that an earlier step put in the context:

@@ -413,10 +413,11 @@ public class OrchestrationEngine {
             MDC.put("stepId", step.id());
             long stepStart = System.currentTimeMillis();
             boolean ok = false;
+            boolean succeeded = true;
             try {
                 log.info("-- Step START type={}", step.type());
                 switch (step.type()) {
-                    case "call" -> executeCall(step, ctx);
+                    case "call" -> succeeded = executeCall(step, ctx);
                     case "businessLogic" -> executeBusinessLogic(step, ctx);
                     case "conditional" -> executeConditional(step, ctx, routeId, exchange);
                     case "parallel" -> executeParallel(step, ctx, routeId, exchange);
@@ -426,8 +427,19 @@ public class OrchestrationEngine {
                 }
                 ok = true;
                 log.info("-- Step END in {} ms", System.currentTimeMillis() - stepStart);
+            } catch (RuntimeException e) {
+                if (!isIgnoreError(step)) {
+                    throw e;
+                }
+                // ignoreError: record the failure in ctx and go on with the next step.
+                OrchestrationException oe = translator.translate(e);
+                log.warn("-- Step FAILED [{}] in {} ms, continuing (ignoreError=true) — {}",
+                        oe.getCode(), System.currentTimeMillis() - stepStart, oe.internalDetail());
+                ctx.put(resultKey(step), stepFailure(oe, null, null));
+                ok = true;
+                succeeded = false;
             } finally {
-                metrics.recordStep(routeId, step.id(), step.type(), ok, stepStart);
+                metrics.recordStep(routeId, step.id(), step.type(), ok && succeeded, stepStart);
                 // On failure the stepId is deliberately left in the MDC so the boundary can report
                 // which step failed. The boundary restores the MDC when it finishes.
                 if (ok) {
@@ -445,7 +457,11 @@ public class OrchestrationEngine {
     // call
     // ============================================================
 
-    private void executeCall(OrchestrationStep step, Map<String, Object> ctx) {
+    /**
+     * @return {@code true} if the call succeeded; {@code false} if it failed and the step has
+     * {@code ignoreError: true}, in which case the failure is stored in ctx instead of thrown.
+     */
+    private boolean executeCall(OrchestrationStep step, Map<String, Object> ctx) {
         long callStart = System.currentTimeMillis();
         String resolvedUri = resolveUri(step, ctx);
         String method = step.method() != null ? step.method().toUpperCase() : "GET";
@@ -475,19 +491,20 @@ public class OrchestrationEngine {
             headers.put(CORRELATION_HEADER, traceId);
         }
 
-        // NEW — attach bearer token if this step declares auth
-        if (step.auth() != null) {
-            log.info("calling Auth Call {} ", step.auth());
-            applyAuthHeader(step.auth(), headers);
-        }
-
         log.info("Call {} {}", method, resolvedUri);
         logPayload("Call request body: {}", requestJson);
         Integer status = null;
         String rawResponseJson = null;
+        Object rawResponse = null;
+        CallTrace trace = new CallTrace();
         String outcome = StepCallAuditRecord.OUTCOME_FAILURE;
         try {
-            Exchange result = doRequest(step, resolvedUri, requestJson, headers);
+            // Inside the try, so a failed token fetch is covered by ignoreError and the audit row.
+            if (step.auth() != null) {
+                log.info("calling Auth Call {} ", step.auth());
+                applyAuthHeader(step.auth(), headers);
+            }
+            Exchange result = doRequest(step, resolvedUri, requestJson, headers, trace);
 
             status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
             String location = result.getMessage().getHeader("Location", String.class);
@@ -498,14 +515,13 @@ public class OrchestrationEngine {
                 log.warn("Call [{}] got 401 with cached token, invalidating and retrying once", step.id());
                 authTokenProvider.invalidate(step.auth());
                 applyAuthHeader(step.auth(), headers);
-                result = doRequest(step, resolvedUri, requestJson, headers);
+                result = doRequest(step, resolvedUri, requestJson, headers, trace);
                 status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
                 location = result.getMessage().getHeader("Location", String.class);
             }
 
 
             Object responseBody = result.getMessage().getBody();
-            Object rawResponse;
 
             if (responseBody instanceof Map || responseBody instanceof List) {
 
@@ -554,16 +570,73 @@ public class OrchestrationEngine {
             ctx.put(key, storedValue);
             logPayload("Call stored under ctx['{}']: {}", key, storedValue);
             outcome = StepCallAuditRecord.OUTCOME_SUCCESS;
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException(e);
+            return true;
+        } catch (RuntimeException | JsonProcessingException e) {
+            if (!isIgnoreError(step)) {
+                throw e instanceof RuntimeException re ? re : new RuntimeException(e);
+            }
+            OrchestrationException oe = translator.translate(e);
+            Integer failedStatus = status != null ? status : trace.status;
+            Object partnerResponse = rawResponse != null ? rawResponse : parseQuietly(trace.body);
+            log.warn("Call [{}] FAILED [{}] status={}, continuing (ignoreError=true) — {}",
+                    step.id(), oe.getCode(), failedStatus, oe.internalDetail());
+            ctx.put(resultKey(step), stepFailure(oe, failedStatus, partnerResponse));
+            return false;
         } finally {
-            recordStepCallAudit(step, ctx, resolvedUri, method, requestJson, rawResponseJson,
-                    status, outcome, callStart);
+            // A call that failed on its HTTP status has no parsed response; the trace still has
+            // what the partner sent.
+            recordStepCallAudit(step, ctx, resolvedUri, method, requestJson,
+                    rawResponseJson != null ? rawResponseJson : trace.body,
+                    status != null ? status : trace.status, outcome, callStart);
+        }
+    }
+
+    /** What the partner actually returned, kept even when doRequest throws on it. */
+    private static final class CallTrace {
+        Integer status;
+        String body;
+    }
+
+    private static boolean isIgnoreError(OrchestrationStep step) {
+        return Boolean.TRUE.equals(step.ignoreError());
+    }
+
+    private static String resultKey(OrchestrationStep step) {
+        return step.responseVariable() != null ? step.responseVariable() : step.id();
+    }
+
+    /**
+     * What a failed {@code ignoreError} step leaves in ctx under its responseVariable (or id), for
+     * the response JOLT or a later condition ({@code myStep['success'] == false}) to use.
+     */
+    private static Map<String, Object> stepFailure(OrchestrationException oe, Integer httpStatus, Object response) {
+        Map<String, Object> failure = new LinkedHashMap<>();
+        failure.put("success", false);
+        failure.put("errorCode", oe.getCode());
+        failure.put("errorMessage", oe.getMessage());   // client-safe by OrchestrationException's contract
+        if (httpStatus != null) {
+            failure.put("httpStatus", httpStatus);
+        }
+        if (response != null) {
+            failure.put("response", response);
+        }
+        return failure;
+    }
+
+    private Object parseQuietly(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(body, Object.class);
+        } catch (Exception e) {
+            return body;
         }
     }
 
     // NEW — extracted so the 401 retry can reuse it without duplicating the try/catch
-    private Exchange doRequest(OrchestrationStep step, String uri, String requestJson, Map<String, Object> headers) {
+    private Exchange doRequest(OrchestrationStep step, String uri, String requestJson, Map<String, Object> headers,
+                               CallTrace trace) {
         String callUri = uri
                 + (uri.contains("?") ? "&" : "?")
                 + "bridgeEndpoint=true&throwExceptionOnFailure=false";
@@ -587,6 +660,8 @@ public class OrchestrationEngine {
         }
         String raw = result.getMessage().getBody(String.class);
         status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
+        trace.status = status;
+        trace.body = raw;
         if (status != null && status >= 400) {
             throw this.translator.forStatus(status, step.id(), uri, raw);
         }
