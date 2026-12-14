@@ -1,9 +1,6 @@
 package com.rsa.routeforge.config;
 
 import com.rsa.routeforge.error.OrchestrationException;
-import com.rsa.routeforge.soap.QNames;
-import com.rsa.routeforge.soap.SoapResponseConfig;
-import com.rsa.routeforge.soap.SoapRouteConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -14,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -79,9 +75,6 @@ public class RouteConfigValidator {
         // A null steps list is legal — bima_routes-config.json relies on it for a passthrough route.
         validateSteps(cfg.steps(), where, "steps", 0, errors);
 
-        validateChannel(cfg, where, errors);
-        validateResponseControls(cfg, where, errors);
-
         if (!errors.isEmpty()) {
             log.warn("Route validation failed: file={}, routeId={}, errors={}",fileName, cfg.routeId(), errors.size());
         } else {
@@ -127,9 +120,6 @@ public class RouteConfigValidator {
 
         checkSpec(step.requestJoltSpec(), where + " " + at + " requestJoltSpec", errors);
         checkSpec(step.responseJoltSpec(), where + " " + at + " responseJoltSpec", errors);
-        if ((step.retry() != null || step.record() != null) && !"call".equals(step.type())) {
-            errors.add(where + " " + at + ": retry and record apply to call steps only");
-        }
 
         switch (step.type()) {
             case "call" -> validateCall(step, where, at, errors);
@@ -185,49 +175,6 @@ public class RouteConfigValidator {
         }
     }
 
-    /**
-     * {@code responseEnvelope}, {@code responseHttpStatus}, the error JOLTs and {@code finallySteps}.
-     * All are optional; a route without them is checked exactly as before.
-     */
-    private void validateResponseControls(TransactionConfig cfg, String where, List<String> errors) {
-        if (cfg.responseEnvelope() != null && !TransactionConfig.ENVELOPES.contains(cfg.responseEnvelope())) {
-            errors.add(where + ": unknown responseEnvelope '" + cfg.responseEnvelope()
-                    + "', expected one of " + TransactionConfig.ENVELOPES);
-        }
-        if (cfg.responseHttpStatus() != null
-                && (cfg.responseHttpStatus() < 100 || cfg.responseHttpStatus() > 599)) {
-            errors.add(where + ": responseHttpStatus must be between 100 and 599 but was " + cfg.responseHttpStatus());
-        }
-        if (cfg.responseJoltSpecRules() != null) {
-            checkRules(cfg.responseJoltSpecRules(), where + " responseJoltSpecRules", errors);
-        }
-        checkSpec(cfg.errorResponseJoltSpec(), where + " errorResponseJoltSpec", errors);
-        if (cfg.errorResponseJoltSpecRules() != null) {
-            checkRules(cfg.errorResponseJoltSpecRules(), where + " errorResponseJoltSpecRules", errors);
-        }
-        validateSteps(cfg.finallySteps(), where, "finallySteps", 0, errors);
-        if (cfg.isSoap() && (cfg.isRawResponse() || cfg.hasErrorResponseJolt())) {
-            errors.add(where + ": responseEnvelope none and error response JOLTs are not supported on SOAP routes");
-        }
-    }
-
-    private void checkRules(List<ConditionalJoltSpec> rules, String label, List<String> errors) {
-        for (int i = 0; i < rules.size(); i++) {
-            ConditionalJoltSpec rule = rules.get(i);
-            String at = label + "[" + i + "]";
-            if (rule == null || isBlank(rule.condition()) || isBlank(rule.joltSpec())) {
-                errors.add(at + ": condition and joltSpec are required");
-                continue;
-            }
-            try {
-                new SpelExpressionParser().parseExpression(rule.condition());
-            } catch (Exception e) {
-                errors.add(at + ": condition is not valid SpEL: " + e.getMessage());
-            }
-            checkSpec(rule.joltSpec(), at + " joltSpec", errors);
-        }
-    }
-
     private void validateCall(OrchestrationStep step, String where, String at, List<String> errors) {
         if (isBlank(step.uri())) {
             errors.add(where + " " + at + ": call requires a uri");
@@ -237,9 +184,9 @@ public class RouteConfigValidator {
                 if (m.group(1).trim().isEmpty()) {
                     errors.add(where + " " + at + ": empty placeholder '{{}}' in uri");
                 }
-            }
-            if (step.uri().contains("${ctx.}")) {
-                errors.add(where + " " + at + ": empty placeholder '${ctx.}' in uri");
+                if (step.uri().contains("${ctx.}")) {
+                    errors.add(where + " " + at + ": empty placeholder '${ctx.}' in uri");
+                }
             }
             // Placeholders are not legal URI characters, so substitute before parsing.
             /*String probe = PLACEHOLDER.matcher(step.uri()).replaceAll("placeholder");
@@ -254,113 +201,6 @@ public class RouteConfigValidator {
         }
         if (step.method() != null && !ALLOWED_METHODS.contains(step.method().toUpperCase())) {
             errors.add(where + " " + at + ": unsupported method '" + step.method() + "'");
-        }
-        RetryConfig retry = step.retry();
-        if (retry != null) {
-            if (retry.maxAttempts() != null && (retry.maxAttempts() < 1 || retry.maxAttempts() > 10)) {
-                errors.add(where + " " + at + ": retry.maxAttempts must be between 1 and 10");
-            }
-            if (retry.delayMs() != null && (retry.delayMs() < 0 || retry.delayMs() > 60000)) {
-                errors.add(where + " " + at + ": retry.delayMs must be between 0 and 60000");
-            }
-            if (!isBlank(retry.when())) {
-                try {
-                    new SpelExpressionParser().parseExpression(retry.when());
-                } catch (Exception e) {
-                    errors.add(where + " " + at + ": retry.when is not valid SpEL: " + e.getMessage());
-                }
-            }
-        }
-    }
-
-    /**
-     * {@code channel} and the {@code soap} block. REST routes (no channel, or {@code rest}) are
-     * checked only for a stray {@code soap} block, so existing route files are unaffected.
-     */
-    private void validateChannel(TransactionConfig cfg, String where, List<String> errors) {
-        if (cfg.channel() != null && !TransactionConfig.CHANNELS.contains(cfg.channel())) {
-            errors.add(where + ": unknown channel '" + cfg.channel() + "', expected one of " + TransactionConfig.CHANNELS);
-            return;
-        }
-        if (!cfg.isSoap()) {
-            if (cfg.soap() != null) {
-                errors.add(where + ": a soap block is only valid with \"channel\": \"soap\"");
-            }
-            return;
-        }
-
-        SoapRouteConfig soap = cfg.soap();
-        if (soap == null) {
-            errors.add(where + ": channel soap requires a soap block");
-            return;
-        }
-        if (cfg.httpMethod() != null && !"POST".equalsIgnoreCase(cfg.httpMethod())) {
-            errors.add(where + ": SOAP operations are POST only; httpMethod was '" + cfg.httpMethod() + "'");
-        }
-        if (cfg.encryptionProfile() != null) {
-            errors.add(where + ": encryptionProfile is not supported on SOAP routes");
-        }
-        if (cfg.openApiValidation() != null) {
-            errors.add(where + ": openApiValidation is not supported on SOAP routes");
-        }
-
-        Map<String, String> ns = soap.namespacesOrEmpty();
-        ns.forEach((prefix, uri) -> {
-            if (isBlank(prefix) || isBlank(uri)) {
-                errors.add(where + ": soap.namespaces has a blank prefix or URI");
-            }
-        });
-        checkQName(soap.operation(), ns, where + ": soap.operation", errors);
-
-        Map<String, String> fields = soap.fieldsOrEmpty();
-        if (fields.isEmpty()) {
-            errors.add(where + ": soap.fields is empty, so the operation passes no input to its steps");
-        }
-        fields.forEach((name, path) -> {
-            if (isBlank(name) || isBlank(path)) {
-                errors.add(where + ": soap.fields has a blank name or path");
-                return;
-            }
-            for (String step : path.split("/")) {
-                checkQName(step, ns, where + ": soap.fields." + name, errors);
-            }
-        });
-
-        SoapResponseConfig response = soap.response();
-        if (response == null) {
-            errors.add(where + ": soap.response is required");
-        } else {
-            checkQName(response.element(), ns, where + ": soap.response.element", errors);
-            if (isBlank(response.returnElement()) || response.returnElement().contains(":")) {
-                errors.add(where + ": soap.response.returnElement must be a local name without prefix");
-            }
-            if (response.prefixStyle() != null && !SoapResponseConfig.PREFIX_STYLES.contains(response.prefixStyle())) {
-                errors.add(where + ": soap.response.prefixStyle must be one of " + SoapResponseConfig.PREFIX_STYLES);
-            }
-            if (response.returnEncoding() != null && !SoapResponseConfig.ENCODINGS.contains(response.returnEncoding())) {
-                errors.add(where + ": soap.response.returnEncoding must be one of " + SoapResponseConfig.ENCODINGS);
-            }
-            if (response.returnType() != null && !SoapResponseConfig.RETURN_TYPES.contains(response.returnType())) {
-                errors.add(where + ": soap.response.returnType must be one of " + SoapResponseConfig.RETURN_TYPES);
-            }
-        }
-
-        if (!isBlank(soap.wsdl())) {
-            try {
-                if (!applicationContext.getResource(soap.wsdl()).exists()) {
-                    errors.add(where + ": soap.wsdl '" + soap.wsdl() + "' not found");
-                }
-            } catch (Exception e) {
-                errors.add(where + ": soap.wsdl '" + soap.wsdl() + "' cannot be resolved: " + e.getMessage());
-            }
-        }
-    }
-
-    private static void checkQName(String name, Map<String, String> namespaces, String label, List<String> errors) {
-        try {
-            QNames.resolve(name, namespaces);
-        } catch (IllegalArgumentException e) {
-            errors.add(label + ": " + e.getMessage());
         }
     }
 

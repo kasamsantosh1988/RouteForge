@@ -22,6 +22,8 @@ public class EngineProperties {
     private final Parallel parallel = new Parallel();
     private final Downstream downstream = new Downstream();
     private final Audit audit = new Audit();
+    private final Encryption encryption = new Encryption();
+
 
     public Http getHttp() { return http; }
     public ConfigValidation getConfig() { return config; }
@@ -29,6 +31,7 @@ public class EngineProperties {
     public Parallel getParallel() { return parallel; }
     public Downstream getDownstream() { return downstream; }
     public Audit getAudit() { return audit; }
+    public Encryption getEncryption() { return encryption; }
 
     /**
      * Whether this route must report HTTP 200 on the wire regardless of the logical outcome.
@@ -115,18 +118,20 @@ public class EngineProperties {
         /** Require call responses to parse as JSON rather than storing raw text in the context. */
         private boolean expectJson = true;
         private int maxLogBodyChars = 500;
-        /**
-         * Hosts a call step may reach when its uri takes the URL from the request context ({@code ${ctx.path}}).
-         * Exact host names, case-insensitive. Empty = such steps are refused.
-         */
-        private List<String> dynamicUriAllowedHosts = new ArrayList<>();
 
-        public List<String> getDynamicUriAllowedHosts() { return dynamicUriAllowedHosts; }
-        public void setDynamicUriAllowedHosts(List<String> v) { this.dynamicUriAllowedHosts = v; }
         public boolean isExpectJson() { return expectJson; }
         public void setExpectJson(boolean v) { this.expectJson = v; }
         public int getMaxLogBodyChars() { return maxLogBodyChars; }
         public void setMaxLogBodyChars(int v) { this.maxLogBodyChars = v; }
+        private List<String> dynamicUriAllowedHosts=new ArrayList<String>();
+
+        public List<String> getDynamicUriAllowedHosts() {
+            return dynamicUriAllowedHosts;
+        }
+
+        public void setDynamicUriAllowedHosts(List<String> dynamicUriAllowedHosts) {
+            this.dynamicUriAllowedHosts = dynamicUriAllowedHosts;
+        }
     }
 
     /**
@@ -176,5 +181,27 @@ public class EngineProperties {
         public void setPoolSize(int v) { this.poolSize = v; }
         public int getQueueCapacity() { return queueCapacity; }
         public void setQueueCapacity(int v) { this.queueCapacity = v; }
+    }
+
+    public static class Encryption {
+
+        private boolean enabled = false;
+        private String profile;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getProfile() {
+            return profile;
+        }
+
+        public void setProfile(String profile) {
+            this.profile = profile;
+        }
     }
 }

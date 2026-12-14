@@ -13,9 +13,6 @@ import com.rsa.routeforge.auth.AuthTokenProvider;
 import com.rsa.routeforge.crypto.CipherRegistry;
 import com.rsa.routeforge.crypto.EncryptedEnvelope;
 import com.rsa.routeforge.crypto.PayloadCipher;
-import com.rsa.routeforge.inbound.InboundCodec;
-import com.rsa.routeforge.inbound.InboundCodecRegistry;
-import com.rsa.routeforge.inbound.JsonCodec;
 import com.rsa.routeforge.openapi.OpenApiValidationConfig;
 import com.rsa.routeforge.openapi.OpenApiValidatorRegistry;
 import com.rsa.routeforge.partner.PartnerResolverService;
@@ -26,10 +23,10 @@ import com.rsa.routeforge.validation.ValidationRule;
 import io.micrometer.common.util.StringUtils;
 import org.apache.camel.Exchange;
 import org.apache.camel.ProducerTemplate;
+import org.apache.camel.converter.stream.InputStreamCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
@@ -56,15 +53,24 @@ public class OrchestrationEngine {
 
     private static final Logger log = LoggerFactory.getLogger(OrchestrationEngine.class);
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{\\{([^}]+)\\}\\}");
-    /** {@code ${ctx.path}}: a URL (or part of one) taken from the context as is, not encoded. */
+
+    private static final String CORRELATION_HEADER = "X-Correlation-Id";
+    private static final String ENGINE_STATUS_HEADER = "X-Engine-Status";
     private static final Pattern CTX_URI_PATTERN = Pattern.compile("\\$\\{ctx\\.([^}]+)}");
 
-    private static final String CORRELATION_HEADER = com.rsa.routeforge.inbound.EngineHeaders.CORRELATION_HEADER;
 
     /**
      * Methods for which a request body is not sent — some servers reject a GET with a body.
      */
     private static final Set<String> BODYLESS_METHODS = Set.of("GET", "DELETE", "HEAD", "OPTIONS");
+
+    private static final Set<String> NON_QUERY_HEADERS = Set.of(
+            "Accept", "Accept-Encoding", "Accept-Language", "Connection", "Content-Type",
+            "Content-Length", "Host", "User-Agent", "Postman-Token", "Cache-Control",
+            "CamelHttpMethod", "CamelHttpPath", "CamelHttpQuery", "CamelHttpUri",
+            "CamelPlatformHttpContextPath", "CamelHttpResponseCode", "breadcrumbId",
+            CORRELATION_HEADER, "Authorization"
+    );
 
     private final ProducerTemplate producerTemplate;
     private final ApplicationContext applicationContext;
@@ -82,21 +88,8 @@ public class OrchestrationEngine {
     private final StepCallAuditWriter stepCallAuditWriter;
     private final PartnerResolverService partnerResolverService;
     private final OpenApiValidatorRegistry openApiValidatorRegistry;
-    private final InboundCodecRegistry codecs;
 
-    /**
-     * Pre-codec constructor, kept so code that builds the engine by hand keeps compiling. Every
-     * route uses the JSON wire format.
-     */
-    public OrchestrationEngine(ExceptionTranslator translator, ProducerTemplate producerTemplate, ApplicationContext applicationContext, JoltTransformer joltTransformer, ObjectMapper objectMapper, EngineProperties props, ErrorEnvelopeFactory envelopes, EngineMetrics metrics, StepCallAuditWriter stepCallAuditWriter, RouteAuditWriter auditWriter, AuditPayloadSanitizer auditSanitizer, CipherRegistry cipherRegistry, AuthTokenProvider authTokenProvider, ExecutorService parallelExecutor, PartnerResolverService partnerResolverService, OpenApiValidatorRegistry openApiValidatorRegistry) {
-        this(translator, producerTemplate, applicationContext, joltTransformer, objectMapper, props, envelopes, metrics,
-                stepCallAuditWriter, auditWriter, auditSanitizer, cipherRegistry, authTokenProvider, parallelExecutor,
-                partnerResolverService, openApiValidatorRegistry,
-                new InboundCodecRegistry(List.of(new JsonCodec(objectMapper, props, envelopes, cipherRegistry))));
-    }
-
-    @Autowired
-    public OrchestrationEngine(ExceptionTranslator translator, ProducerTemplate producerTemplate, ApplicationContext applicationContext, JoltTransformer joltTransformer, ObjectMapper objectMapper, EngineProperties props, ErrorEnvelopeFactory envelopes, EngineMetrics metrics, StepCallAuditWriter stepCallAuditWriter, RouteAuditWriter auditWriter, AuditPayloadSanitizer auditSanitizer, CipherRegistry cipherRegistry, AuthTokenProvider authTokenProvider, @Qualifier("engineParallelExecutor") ExecutorService parallelExecutor, PartnerResolverService partnerResolverService, OpenApiValidatorRegistry openApiValidatorRegistry, InboundCodecRegistry codecs) {
+    public OrchestrationEngine(ExceptionTranslator translator, ProducerTemplate producerTemplate, ApplicationContext applicationContext, JoltTransformer joltTransformer, ObjectMapper objectMapper, EngineProperties props, ErrorEnvelopeFactory envelopes, EngineMetrics metrics, StepCallAuditWriter stepCallAuditWriter, RouteAuditWriter auditWriter, AuditPayloadSanitizer auditSanitizer, CipherRegistry cipherRegistry, AuthTokenProvider authTokenProvider, @Qualifier("engineParallelExecutor") ExecutorService parallelExecutor, PartnerResolverService partnerResolverService, OpenApiValidatorRegistry openApiValidatorRegistry) {
 
         this.translator = translator;
         this.producerTemplate = producerTemplate;
@@ -114,7 +107,6 @@ public class OrchestrationEngine {
         this.parallelExecutor = parallelExecutor;
         this.partnerResolverService = partnerResolverService;
         this.openApiValidatorRegistry = openApiValidatorRegistry;
-        this.codecs = codecs;
     }
     // ============================================================
     // Entry point — the single error boundary
@@ -134,15 +126,11 @@ public class OrchestrationEngine {
         // Built before the try so the record exists for every outcome, including one thrown by the
         // very first statement inside it. newAuditRecord absorbs its own failures for that reason.
         RouteAuditRecord audit = newAuditRecord(cfg, exchange, traceId, startTime);
-        // Resolved before the try: the error path needs a codec too. resolve() never throws.
-        InboundCodec codec = codecs.resolve(cfg);
         String uuid = "";
-        // Declared before the try: the error path and the finally steps read it too.
-        Map<String, Object> ctx = new HashMap<>();
         try {
             log.info(">>> Route START");
 
-            // Read once, here rather than inside the codec, so a body too malformed to parse is
+            // Read once, here rather than inside parseIncoming, so a body too malformed to parse is
             // still on the audit row when the 400 goes out — that payload is the whole point of the
             // audit for a rejected request.
             String rawBody = exchange.getIn().getBody(String.class);
@@ -150,7 +138,8 @@ public class OrchestrationEngine {
                 audit.setRequestBody(rawBody);
             }
 
-            Map<String, Object> parsedInput = codec.parseRequest(cfg, exchange, rawBody);
+            Map<String, Object> ctx = new HashMap<>();
+            Map<String, Object> parsedInput = parseIncoming(cfg, exchange, rawBody);
             ctx.put("rawInput", parsedInput);
             if (cfg.openApiValidation() != null)
                 openApiValidation(cfg.openApiValidation(), ctx, exchange);
@@ -187,12 +176,7 @@ public class OrchestrationEngine {
             if (audit != null) {
                 audit.setOutcome(RouteAuditRecord.OUTCOME_SUCCESS);
             }
-            runFinallySteps(cfg, ctx, finalBody, null, exchange);
-            if (cfg.isRawResponse()) {
-                codec.writeBody(exchange, cfg, finalBody, 200, traceId, audit);
-            } else {
-                codec.writeSuccess(exchange, cfg, finalBody, uuid, traceId, audit);
-            }
+            writeResponse(exchange, envelopes.success(finalBody, uuid), 200, cfg, traceId, audit);
             metrics.recordSuccess(cfg.routeId(), startTime);
             log.info("<<< Route SUCCESS in {} ms", System.currentTimeMillis() - startTime);
 
@@ -219,14 +203,8 @@ public class OrchestrationEngine {
             }
 
             metrics.recordFailure(cfg.routeId(), oe.getCode(), oe.getHttpStatus(), startTime);
-            Map<String, Object> error = errorView(oe, failedStep, traceId);
-            Object errorBody = buildErrorBody(cfg, ctx, error);
-            runFinallySteps(cfg, ctx, errorBody, error, exchange);
-            if (errorBody != null) {
-                writeErrorBody(codec, exchange, cfg, oe, errorBody, traceId, failedStep, uuid, audit);
-            } else {
-                codec.writeError(exchange, cfg, oe, traceId, failedStep, uuid, audit);
-            }
+            writeResponse(exchange, envelopes.error(oe, traceId, failedStep, uuid),
+                    oe.getHttpStatus(), cfg, traceId, audit);
 
         } finally {
             try {
@@ -289,6 +267,130 @@ public class OrchestrationEngine {
         return incoming != null && !incoming.isBlank() ? incoming : UUID.randomUUID().toString();
     }
 
+    /**
+     * Writes the envelope. Cannot throw — {@link ErrorEnvelopeFactory#toJson} falls back to a
+     * constant payload if serialization fails.
+     * <p>
+     * The wire status is 200 for every outcome by default (see {@code engine.http.propagate-status}),
+     * so the true status is always published as {@value #ENGINE_STATUS_HEADER} and as a metric.
+     */
+    private void writeResponse(Exchange exchange, Map<String, Object> envelope,
+                               int logicalStatus, TransactionConfig cfg, String traceId,
+                               RouteAuditRecord audit) {
+        int wireStatus = props.isAlways200(cfg.routeId()) ? 200 : logicalStatus;
+        if(audit!=null)
+        envelope.put("uuid", audit.getAuditId());
+        String json = envelopes.toJson(envelope);
+        if (cfg.encryptionProfile() != null) {
+            String plaintextJson = toJsonSafely(envelope);
+            PayloadCipher cipher = cipherRegistry.resolve(cfg.encryptionProfile());
+            EncryptedEnvelope encrypted = cipher.encrypt(plaintextJson);
+            exchange.getIn().setBody(toJsonSafely(encrypted));
+            log.info("Response envelope before serialization = {}", envelope);
+        } else {
+            exchange.getIn().setBody(toJsonSafely(envelope));
+            log.info("Response envelope before serialization = {}", envelope);
+        }
+
+        //Added these 2 lines to fix as per issue mentioned in RSA Assessment Report
+        exchange.getIn().removeHeader("True-Client-IP");
+        exchange.getIn().removeHeader("X-Forwarded-For");
+
+        exchange.getIn().setHeader(Exchange.CONTENT_TYPE, "application/json");
+        exchange.getIn().setHeader("Accept", "application/json");
+        exchange.getIn().setHeader(Exchange.HTTP_RESPONSE_CODE, wireStatus);
+        exchange.getIn().setHeader(ENGINE_STATUS_HEADER, logicalStatus);
+        exchange.getIn().setHeader(CORRELATION_HEADER, traceId);
+
+        // Captured here rather than reconstructed later: this is the exact byte sequence the caller
+        // receives, including the fallback payload if serialization failed.
+        if (audit != null) {
+            audit.setResponseBody(json);
+            audit.setLogicalStatus(logicalStatus);
+            audit.setWireStatus(wireStatus);
+        }
+    }
+
+    // ============================================================
+    // Inbound parsing (body + query params)
+    // ============================================================
+
+    /**
+     * @param raw the body already read by {@code execute}. Passed in rather than re-read: the
+     *            exchange body may be a stream, and this method throws on malformed JSON before it
+     *            could hand the payload back for the audit row.
+     */
+    private Map<String, Object> parseIncoming(TransactionConfig cfg, Exchange exchange, String raw) {
+        Map<String, Object> parsedInput = new HashMap<>();
+
+
+        if (raw != null && !raw.isBlank()) {
+            if (cfg.encryptionProfile() != null) {
+                try {
+                    EncryptedEnvelope envelope = objectMapper.readValue(raw, EncryptedEnvelope.class);
+                    PayloadCipher cipher = cipherRegistry.resolve(cfg.encryptionProfile());
+                    if (envelope == null || StringUtils.isBlank(envelope.encryptedData()) || StringUtils.isBlank(envelope.keyId()))
+                        throw new OrchestrationException("INVALID_REQUEST", "INVALID ENCRYPTED REQUEST", 400);
+                    String decryptedJson = cipher.decrypt(envelope);
+                    log.info("Decrypted request body [{}]: {}", cfg.routeId(), decryptedJson);
+                    Object bodyParsed;
+                    try {
+                        bodyParsed = objectMapper.readValue(decryptedJson, Object.class);
+                    } catch (Exception e) {
+                        throw new OrchestrationException(ErrorCode.MALFORMED_REQUEST_BODY,
+                                "Request body is not valid JSON: " + e.getMessage()
+                                        + " body=" + truncate(raw), e);
+                    }
+                    if (!(bodyParsed instanceof Map<?, ?> bodyMap)) {
+                        throw new OrchestrationException(ErrorCode.MALFORMED_REQUEST_BODY,
+                                "Request body must be a JSON object but was "
+                                        + (bodyParsed == null ? "null" : bodyParsed.getClass().getSimpleName())
+                                        + " body=" + truncate(raw));
+                    }
+                    bodyMap.forEach((k, v) -> parsedInput.put(String.valueOf(k), v));
+                } catch (Exception e) {
+                    log.warn("No/invalid JSON body for [{}], continuing with query params only: {}",
+                            cfg.routeId(), e.getMessage());
+                    throw new OrchestrationException("INVALID_REQUEST", "INVALID ENCRYPTED REQUEST", 400);
+                }
+            } else {
+                try {
+                    Object bodyParsed;
+                    try {
+                        bodyParsed = objectMapper.readValue(raw, Object.class);
+                    } catch (Exception e) {
+                        throw new OrchestrationException(ErrorCode.MALFORMED_REQUEST_BODY,
+                                "Request body is not valid JSON: " + e.getMessage()
+                                        + " body=" + truncate(raw), e);
+                    }
+                    if (!(bodyParsed instanceof Map<?, ?> bodyMap)) {
+                        throw new OrchestrationException(ErrorCode.MALFORMED_REQUEST_BODY,
+                                "Request body must be a JSON object but was "
+                                        + (bodyParsed == null ? "null" : bodyParsed.getClass().getSimpleName())
+                                        + " body=" + truncate(raw));
+                    }
+                    bodyMap.forEach((k, v) -> parsedInput.put(String.valueOf(k), v));
+                } catch (Exception e) {
+                    log.warn("No/invalid JSON body for [{}], continuing with query params only: {}",
+                            cfg.routeId(), e.getMessage());
+                    throw new OrchestrationException("INVALID_REQUEST", "INVALID  REQUEST", 400);
+                }
+            }
+        }
+
+
+        Map<String, Object> headers = exchange.getIn().getHeaders();
+        headers.forEach((key, value) -> {
+            if (!NON_QUERY_HEADERS.contains(key)) {
+                parsedInput.putIfAbsent(key, value);
+            }
+        });
+
+        log.info("Merged incoming request (body + query) [{}]: {}", cfg.routeId(), parsedInput);
+        return parsedInput;
+    }
+
+
     // ============================================================
     // Step dispatch
     // ============================================================
@@ -340,105 +442,11 @@ public class OrchestrationEngine {
     }
 
     // ============================================================
-    // error response JOLT and finally steps
-    // ============================================================
-
-    /** What an error JOLT, an error rule condition and a finally step see under {@code error}. */
-    private static Map<String, Object> errorView(OrchestrationException oe, String failedStep, String traceId) {
-        Map<String, Object> error = new LinkedHashMap<>();
-        error.put("code", oe.getCode());
-        error.put("message", oe.getMessage());
-        error.put("step", failedStep);
-        error.put("httpStatus", oe.getHttpStatus());
-        error.put("traceId", traceId);
-        List<String> messages = oe instanceof ValidationException ve && ve.messages() != null
-                ? ve.messages()
-                : List.of(oe.getMessage() == null ? "" : oe.getMessage());
-        error.put("messages", messages);
-        return error;
-    }
-
-    /**
-     * The body an error JOLT builds from the ctx plus {@code error}, or null when the route has no
-     * error JOLT or the JOLT itself fails (the standard error envelope is sent then).
-     */
-    private Object buildErrorBody(TransactionConfig cfg, Map<String, Object> ctx, Map<String, Object> error) {
-        if (!cfg.hasErrorResponseJolt()) {
-            return null;
-        }
-        try {
-            Map<String, Object> view = new HashMap<>(ctx);
-            view.put("error", error);
-            String spec = null;
-            if (cfg.errorResponseJoltSpecRules() != null) {
-                for (ConditionalJoltSpec rule : cfg.errorResponseJoltSpecRules()) {
-                    if (evaluateCondition(rule.condition(), view)) {
-                        spec = rule.joltSpec();
-                        break;
-                    }
-                }
-            }
-            if (spec == null) {
-                spec = cfg.errorResponseJoltSpec();
-            }
-            if (spec == null) {
-                return null;
-            }
-            Object body = joltTransformer.transform(spec, view);
-            log.info("Error response after JOLT ({}) = {}", spec, body);
-            return body;
-        } catch (Throwable t) {
-            log.error("Error response JOLT failed; sending the standard error envelope", t);
-            return null;
-        }
-    }
-
-    private void writeErrorBody(InboundCodec codec, Exchange exchange, TransactionConfig cfg,
-                                OrchestrationException oe, Object errorBody, String traceId,
-                                String failedStep, String uuid, RouteAuditRecord audit) {
-        try {
-            codec.writeBody(exchange, cfg, errorBody, oe.getHttpStatus(), traceId, audit);
-        } catch (Throwable t) {
-            log.error("Writing the error response JOLT body failed; sending the standard error envelope", t);
-            codec.writeError(exchange, cfg, oe, traceId, failedStep, uuid, audit);
-        }
-    }
-
-    /**
-     * Runs the route's {@code finallySteps} after success or failure, before the response is
-     * written. They see {@code ctx.response} (the body about to be sent) and, on failure,
-     * {@code ctx.error}. A failure here is logged and never changes the response.
-     */
-    private void runFinallySteps(TransactionConfig cfg, Map<String, Object> ctx, Object responseBody,
-                                 Map<String, Object> error, Exchange exchange) {
-        if (cfg.finallySteps() == null || cfg.finallySteps().isEmpty()) {
-            return;
-        }
-        String stepIdBefore = MDC.get("stepId");
-        try {
-            if (responseBody != ctx) {          // no response JOLT: the body is the ctx itself
-                ctx.put("response", responseBody);
-            }
-            if (error != null) {
-                ctx.put("error", error);
-            }
-            executeSteps(cfg.finallySteps(), ctx, cfg.routeId(), exchange);
-        } catch (Throwable t) {
-            log.error("Finally step '{}' failed; the response is unchanged", MDC.get("stepId"), t);
-        } finally {
-            if (stepIdBefore != null) {
-                MDC.put("stepId", stepIdBefore);
-            } else {
-                MDC.remove("stepId");
-            }
-        }
-    }
-
-    // ============================================================
     // call
     // ============================================================
 
     private void executeCall(OrchestrationStep step, Map<String, Object> ctx) {
+        long callStart = System.currentTimeMillis();
         String resolvedUri = resolveUri(step, ctx);
         String method = step.method() != null ? step.method().toUpperCase() : "GET";
 
@@ -473,63 +481,6 @@ public class OrchestrationEngine {
             applyAuthHeader(step.auth(), headers);
         }
 
-        RetryConfig retry = step.retry();
-        int maxAttempts = retry != null ? retry.attempts() : 1;
-        Map<String, Object> callRecord = Boolean.TRUE.equals(step.record())
-                ? startCallRecord(ctx, step, requestBody)
-                : null;
-
-        Object rawResponse = null;
-        for (int attempt = 1; ; attempt++) {
-            if (callRecord != null) {
-                callRecord.put("attempts", attempt);
-                callRecord.put("startedAt", Instant.now().toString());
-            }
-            boolean lastAttempt = attempt >= maxAttempts;
-            try {
-                rawResponse = callOnce(step, ctx, resolvedUri, method, requestJson, headers);
-            } catch (OrchestrationException e) {
-                if (callRecord != null) {
-                    callRecord.put("endedAt", Instant.now().toString());
-                    callRecord.put("error", e.getMessage());
-                }
-                if (lastAttempt || retry == null || !retry.retriesOnError()) {
-                    throw e;
-                }
-                log.warn("Call [{}] attempt {} of {} failed ({}); calling again",
-                        step.id(), attempt, maxAttempts, e.getCode());
-                pauseBeforeRetry(retry);
-                continue;
-            }
-            if (callRecord != null) {
-                callRecord.put("endedAt", Instant.now().toString());
-                callRecord.remove("error");
-            }
-            if (lastAttempt || retry == null || !matchesRetryCondition(step, retry, rawResponse)) {
-                break;
-            }
-            log.warn("Call [{}] attempt {} of {}: retry condition met; calling again",
-                    step.id(), attempt, maxAttempts);
-            pauseBeforeRetry(retry);
-        }
-
-        if (step.errorCheck() != null) {
-            checkForBusinessError(step, rawResponse);
-        }
-        Object storedValue = step.responseJoltSpec() != null
-                ? joltTransformer.transform(step.responseJoltSpec(), rawResponse)
-                : rawResponse;
-
-        String key = step.responseVariable() != null ? step.responseVariable() : step.id();
-        ctx.put(key, storedValue);
-        logPayload("Call stored under ctx['{}']: {}", key, storedValue);
-    }
-
-    /** One HTTP exchange: send, check the status, parse. Each attempt gets its own step-call audit row. */
-    @SuppressWarnings("unchecked")
-    private Object callOnce(OrchestrationStep step, Map<String, Object> ctx, String resolvedUri, String method,
-                            String requestJson, Map<String, Object> headers) {
-        long callStart = System.currentTimeMillis();
         log.info("Call {} {}", method, resolvedUri);
         logPayload("Call request body: {}", requestJson);
         Integer status = null;
@@ -539,6 +490,8 @@ public class OrchestrationEngine {
             Exchange result = doRequest(step, resolvedUri, requestJson, headers);
 
             status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
+            String location = result.getMessage().getHeader("Location", String.class);
+
 
             // NEW — cached token may have been revoked server-side before our TTL expired; refetch once.
             if (status != null && status == 401 && step.auth() != null) {
@@ -547,73 +500,65 @@ public class OrchestrationEngine {
                 applyAuthHeader(step.auth(), headers);
                 result = doRequest(step, resolvedUri, requestJson, headers);
                 status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
+                location = result.getMessage().getHeader("Location", String.class);
             }
 
 
-            rawResponseJson = result.getMessage().getBody(String.class);
+            Object responseBody = result.getMessage().getBody();
+            Object rawResponse;
 
-            if (status != null && status >= 400) {
-                throw translator.forStatus(status, step.id(), resolvedUri, rawResponseJson);
+            if (responseBody instanceof Map || responseBody instanceof List) {
+
+                rawResponse = responseBody;
+                rawResponseJson = objectMapper.writeValueAsString(responseBody);
+
+            } else if (responseBody instanceof InputStreamCache streamCache) {
+
+                streamCache.reset();
+
+                rawResponseJson =
+                        new String(streamCache.readAllBytes(),
+                                StandardCharsets.UTF_8);
+
+                rawResponse = parseResponse(rawResponseJson, step, resolvedUri);
+
+            } else {
+
+                rawResponseJson =
+                        result.getMessage().getBody(String.class);
+
+                rawResponse =
+                        parseResponse(rawResponseJson, step, resolvedUri);
             }
 
             log.info("Call completed status={} bytes={}", status,
                     rawResponseJson == null ? 0 : rawResponseJson.length());
             logPayload("Call raw response: {}", rawResponseJson);
 
-            Object rawResponse = parseResponse(rawResponseJson, step, resolvedUri);
-
             //Added this line bcoz payment callback api giving http status alone with empty response body
             if (rawResponse instanceof Map<?, ?> map) {
                 ((Map<String, Object>) rawResponse).put("httpStatus", status);
+                if (location != null) {
+                    ((Map<String, Object>) rawResponse).put("location", location);
+                }
             }
+
+            if (step.errorCheck() != null) {
+                checkForBusinessError(step, rawResponse);
+            }
+            Object storedValue = step.responseJoltSpec() != null
+                    ? joltTransformer.transform(step.responseJoltSpec(), rawResponse)
+                    : rawResponse;
+
+            String key = step.responseVariable() != null ? step.responseVariable() : step.id();
+            ctx.put(key, storedValue);
+            logPayload("Call stored under ctx['{}']: {}", key, storedValue);
             outcome = StepCallAuditRecord.OUTCOME_SUCCESS;
-            return rawResponse;
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException(e);
         } finally {
             recordStepCallAudit(step, ctx, resolvedUri, method, requestJson, rawResponseJson,
                     status, outcome, callStart);
-        }
-    }
-
-    /**
-     * {@code ctx.calls.<stepId>}: the request body, attempts and times of a call step that sets
-     * {@code "record": true}. Finally steps read it, for example to log the downstream request.
-     */
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> startCallRecord(Map<String, Object> ctx, OrchestrationStep step,
-                                                       Object requestBody) {
-        Map<String, Object> calls = ctx.get("calls") instanceof Map<?, ?> m
-                ? (Map<String, Object>) m
-                : new LinkedHashMap<>();
-        ctx.put("calls", calls);
-        Map<String, Object> callRecord = new LinkedHashMap<>();
-        callRecord.put("request", requestBody);
-        callRecord.put("attempts", 0);
-        calls.put(step.id(), callRecord);
-        return callRecord;
-    }
-
-    private boolean matchesRetryCondition(OrchestrationStep step, RetryConfig retry, Object rawResponse) {
-        if (retry.when() == null || retry.when().isBlank() || !(rawResponse instanceof Map<?, ?> responseMap)) {
-            return false;
-        }
-        try {
-            StandardEvaluationContext evalCtx = new StandardEvaluationContext(responseMap);
-            return Boolean.TRUE.equals(new SpelExpressionParser()
-                    .parseExpression(retry.when()).getValue(evalCtx, Boolean.class));
-        } catch (Exception e) {
-            log.warn("Call [{}] retry.when failed to evaluate, not retrying: {}", step.id(), e.getMessage());
-            return false;
-        }
-    }
-
-    private static void pauseBeforeRetry(RetryConfig retry) {
-        if (retry.delayMs() == null || retry.delayMs() <= 0) {
-            return;
-        }
-        try {
-            Thread.sleep(retry.delayMs());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         }
     }
 
@@ -623,6 +568,7 @@ public class OrchestrationEngine {
                 + (uri.contains("?") ? "&" : "?")
                 + "bridgeEndpoint=true&throwExceptionOnFailure=false";
         Exchange result;
+        Integer status = null;
         try {
             result = producerTemplate.request(callUri, ex -> {
                 if (step.encryptionProfile() != null && StringUtils.isNotBlank(requestJson)) {
@@ -639,14 +585,21 @@ public class OrchestrationEngine {
         if (result.getException() != null) {
             throw translator.translateDownstream(result.getException(), step.id());
         }
-        if (step.encryptionProfile() != null) {
+        String raw = result.getMessage().getBody(String.class);
+        status = result.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class);
+        if (status != null && status >= 400) {
+            throw this.translator.forStatus(status, step.id(), uri, raw);
+        }
+        if (step.encryptionProfile() != null && StringUtils.isNotBlank(raw)) {
             Map<String, Object> parsedOutput = new HashMap<>();
-            String raw = result.getMessage().getBody(String.class);
+
             EncryptedEnvelope envelope = null;
             try {
                 envelope = objectMapper.readValue(raw, EncryptedEnvelope.class);
             } catch (JsonProcessingException e) {
-                throw new RuntimeException(e);
+                throw new OrchestrationException(ErrorCode.MALFORMED_REQUEST_BODY,
+                        "Response body is not valid JSON: " + e.getMessage()
+                                + " body=" + truncate(raw), e);
             }
             PayloadCipher cipher = cipherRegistry.resolve(step.encryptionProfile());
             String decryptedJson = cipher.decryptByPartnerKey(envelope);
@@ -1018,7 +971,6 @@ public class OrchestrationEngine {
         }
         c.appendTail(withCtx);
         uriTemplate = withCtx.toString();
-
         Matcher m = PLACEHOLDER_PATTERN.matcher(uriTemplate);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
@@ -1032,18 +984,13 @@ public class OrchestrationEngine {
             m.appendReplacement(sb, Matcher.quoteReplacement(encoded));
         }
         m.appendTail(sb);
+       // return sb.toString();
         String resolved = sb.toString();
         if (dynamic) {
             checkDynamicUri(step, resolved);
         }
         return resolved;
     }
-
-    /**
-     * A URL taken from the context may come from partner data: it must be http(s) and point at a host listed in
-     * {@code engine.downstream.dynamic-uri-allowed-hosts}, so a request cannot make the engine call an arbitrary or
-     * internal address (SSRF).
-     */
     private void checkDynamicUri(OrchestrationStep step, String uri) {
         URI parsed;
         try {
@@ -1070,7 +1017,6 @@ public class OrchestrationEngine {
                             + "' is not in engine.downstream.dynamic-uri-allowed-hosts");
         }
     }
-
     private Object resolvePath(Map<String, Object> ctx, String path) {
         Object current = ctx;
         for (String part : path.split("\\.")) {
@@ -1150,7 +1096,8 @@ public class OrchestrationEngine {
         String requestBody = toJsonSafely(ctx.get("rawInput"));
         log.info("OPENAPI REQUEST BODY={}", requestBody);
         String authHeader = exchange.getIn().getHeader("Authorization", String.class);
-        log.info("AUTH HEADER={}", authHeader);
+        //commented this line as listed in rsa security assessment report
+        //log.info("AUTH HEADER={}", authHeader);
         SimpleRequest.Builder builder =
                 new SimpleRequest.Builder(
                         cfg.httpMethod(),
