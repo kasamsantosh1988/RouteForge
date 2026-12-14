@@ -147,7 +147,9 @@ public class AuthTokenProvider {
             secretParams.forEach(k -> masked.put(k, MASK));
             auditRequest = isJson ? toJsonSafely(masked) : toFormEncoded(masked);
 
-            log.info("Fetching auth token for '{}' from {}", cacheKeyFor(auth), auth.tokenUri());
+            // The resolved URI (without any query string), so the log shows which endpoint this
+            // environment really calls, not the ${...} template.
+            log.info("Fetching auth token for '{}' from {}", cacheKeyFor(auth), withoutQuery(resolvedTokenUri));
             Exchange result;
             try {
                 result = producerTemplate.request(
@@ -187,8 +189,11 @@ public class AuthTokenProvider {
             //  Object tokenValue = parsed.get(auth.tokenField());
             Object tokenValue = getNestedValue(parsed,auth.tokenField());
             if (tokenValue == null) {
+                // Field names only, never values: they show what the endpoint sent instead (often an
+                // error envelope with HTTP 200) without logging a token or secret.
                 throw new OrchestrationException(ErrorCode.CONFIG_ERROR,
-                        "Auth field '" + auth.tokenField() + "' missing from token response for '" + cacheKeyFor(auth) + "'");
+                        "Auth field '" + auth.tokenField() + "' missing from token response for '" + cacheKeyFor(auth)
+                                + "' (HTTP " + status + ", response fields: " + fieldNames(parsed) + ")");
             }
 
             long expiresIn = 3600;
@@ -255,6 +260,27 @@ public class AuthTokenProvider {
         if (current.containsKey(parts[parts.length - 1])) {
             current.put(parts[parts.length - 1], MASK);
         }
+    }
+
+    private static String withoutQuery(String uri) {
+        if (uri == null) {
+            return null;
+        }
+        int q = uri.indexOf('?');
+        return q < 0 ? uri : uri.substring(0, q) + "?...";
+    }
+
+    /** "status_code, error{code, message}" — the shape of a response, without its values. */
+    private static String fieldNames(Map<?, ?> map) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<?, ?> e : map.entrySet()) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(e.getKey());
+            if (e.getValue() instanceof Map<?, ?> child && !child.isEmpty()) {
+                sb.append('{').append(fieldNames(child)).append('}');
+            }
+        }
+        return sb.length() == 0 ? "none" : sb.toString();
     }
 
     private Object getNestedValue(Map<String, Object> map, String path) {
