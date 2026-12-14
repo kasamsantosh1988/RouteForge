@@ -921,11 +921,12 @@ public class OrchestrationEngine {
 
         if (step.requiredFields() != null) {
             for (String path : step.requiredFields()) {
-                Object value = resolvePath(ctx, path);
-                if (value == null || value.toString().isBlank()) {
-                    String displayField = path.contains(".") ? path.substring(path.lastIndexOf('.') + 1) : path;
-                    errors.add(new ValidationError("REQUIRED_FIELD", displayField + " is required"));
-
+                // One error per path, even when several elements of a [*] list miss the field.
+                for (Object value : resolveAll(ctx, path)) {
+                    if (value == null || value.toString().isBlank()) {
+                        errors.add(new ValidationError("REQUIRED_FIELD", displayField(path) + " is required"));
+                        break;
+                    }
                 }
             }
         }
@@ -935,17 +936,21 @@ public class OrchestrationEngine {
                 FieldValidator validator = (FieldValidator) bean;
 
                 for (String path : rule.fields()) {
-                    Object value = resolvePath(ctx, path);   // you already have this helper
-                    if (!(bean instanceof ConditionalRequiredValidator) && value == null)
-                        continue;              // requiredFields already checks presence
+                    // A [*] path gives one value per list element; each is validated, and the
+                    // path reports at most one error.
+                    for (Object value : resolveAll(ctx, path)) {
+                        if (!(bean instanceof ConditionalRequiredValidator) && value == null)
+                            continue;              // requiredFields already checks presence
 
-                    boolean valid = validator.isValid(value, rule.params(), ctx);
-                    if (!valid) {
-                        String displayField = path.contains(".") ? path.substring(path.lastIndexOf('.') + 1) : path;
-                        String message = rule.errorMessage() != null
-                                ? rule.errorMessage().replace("{field}", displayField)
-                                : displayField + " is invalid";
-                        errors.add(new ValidationError(rule.errorCode(), message));
+                        boolean valid = validator.isValid(value, rule.params(), ctx);
+                        if (!valid) {
+                            String displayField = displayField(path);
+                            String message = rule.errorMessage() != null
+                                    ? rule.errorMessage().replace("{field}", displayField)
+                                    : displayField + " is invalid";
+                            errors.add(new ValidationError(rule.errorCode(), message));
+                            break;
+                        }
                     }
                 }
             }
@@ -1111,6 +1116,58 @@ public class OrchestrationEngine {
                             + "' is not in engine.downstream.dynamic-uri-allowed-hosts");
         }
     }
+    private static final Pattern PATH_SEGMENT = Pattern.compile("^([^\\[]*)((?:\\[(?:\\*|\\d+)\\])*)$");
+    private static final Pattern PATH_INDEX = Pattern.compile("\\[(\\*|\\d+)\\]");
+
+    /**
+     * Values at a validation field path. {@code [*]} takes every element of a list and {@code [n]} one
+     * element, at any depth: {@code input.documents[*].file[*].file_name}. A path without brackets
+     * gives exactly one value, as {@link #resolvePath} does. A missing value is {@code null} in the
+     * result; an empty list gives no values.
+     */
+    private List<Object> resolveAll(Map<String, Object> ctx, String path) {
+        if (!path.contains("[")) {
+            return Collections.singletonList(resolvePath(ctx, path));
+        }
+        List<Object> current = Collections.singletonList(ctx);
+        for (String part : path.split("\\.")) {
+            Matcher segment = PATH_SEGMENT.matcher(part);
+            if (!segment.matches()) {
+                throw new OrchestrationException(ErrorCode.CONFIG_ERROR, "invalid field path '" + path + "'");
+            }
+            String key = segment.group(1);
+            List<Object> next = new ArrayList<>();
+            for (Object node : current) {
+                Object value = key.isEmpty() ? node
+                        : node instanceof Map<?, ?> map ? map.get(key) : null;
+                List<Object> values = Collections.singletonList(value);
+                Matcher index = PATH_INDEX.matcher(segment.group(2));
+                while (index.find()) {
+                    List<Object> indexed = new ArrayList<>();
+                    for (Object v : values) {
+                        if ("*".equals(index.group(1))) {
+                            if (v instanceof List<?> list) indexed.addAll(list);
+                            else indexed.add(v);          // missing or not a list: keep as one value
+                        } else {
+                            int i = Integer.parseInt(index.group(1));
+                            indexed.add(v instanceof List<?> list && i < list.size() ? list.get(i) : null);
+                        }
+                    }
+                    values = indexed;
+                }
+                next.addAll(values);
+            }
+            current = next;
+        }
+        return current;
+    }
+
+    /** "input.documents[*].id_type" -> "id_type", as error messages name a field. */
+    private static String displayField(String path) {
+        String last = path.contains(".") ? path.substring(path.lastIndexOf('.') + 1) : path;
+        return last.replaceAll("\\[[^]]*]", "");
+    }
+
     private Object resolvePath(Map<String, Object> ctx, String path) {
         Object current = ctx;
         for (String part : path.split("\\.")) {
