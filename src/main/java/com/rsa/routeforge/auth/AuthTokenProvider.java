@@ -54,8 +54,8 @@ public class AuthTokenProvider {
                 (existing != null && !existing.isNearExpiry(auth.expiryBufferSeconds()))
                         ? existing
                         : fetchToken(auth));
-
-        log.info("token returned {}",token);
+        //commented this line as listed in rsa security assessment report
+        //log.info("token returned {}",token);
         return token.value();
     }
 
@@ -144,7 +144,8 @@ public class AuthTokenProvider {
                     "Auth token response for '" + cacheKeyFor(auth) + "' is not JSON", e);
         }
 
-        Object tokenValue = parsed.get(auth.tokenField());
+      //  Object tokenValue = parsed.get(auth.tokenField());
+        Object tokenValue = getNestedValue(parsed,auth.tokenField());
         if (tokenValue == null) {
             throw new OrchestrationException(ErrorCode.CONFIG_ERROR,
                     "Auth field '" + auth.tokenField() + "' missing from token response for '" + cacheKeyFor(auth) + "'");
@@ -163,7 +164,18 @@ public class AuthTokenProvider {
         log.info("Fetched auth token for '{}', expires in {}s", cacheKeyFor(auth), expiresIn);
         return new CachedToken(String.valueOf(tokenValue), Instant.now().plusSeconds(expiresIn));
     }
+    private Object getNestedValue(Map<String, Object> map, String path) {
+        Object current = map;
 
+        for (String part : path.split("\\.")) {
+            if (!(current instanceof Map)) {
+                return null;
+            }
+            current = ((Map<?, ?>) current).get(part);
+        }
+
+        return current;
+    }
     private String toFormEncoded(Map<String, String> params) {
         return params.entrySet().stream()
                 .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
